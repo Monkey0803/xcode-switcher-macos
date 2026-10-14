@@ -155,8 +155,9 @@ final class SettingsStore: ObservableObject {
         persist()
     }
 
-    func refreshGlobalShortcutPermission() {
-        isGlobalShortcutAvailable = GlobalShortcutService.shared.isAccessibilityTrusted
+    func retryGlobalShortcutRegistration() {
+        guard configuration.globalShortcutEnabled else { return }
+        isGlobalShortcutAvailable = GlobalShortcutService.shared.update(configuration.globalShortcut)
     }
 
     var globalShortcutDisplayName: String {

@@ -2139,18 +2139,13 @@ struct GeneralSettingsView: View {
                     .disabled(!model.configuration.globalShortcutEnabled)
                 }
                 if model.configuration.globalShortcutEnabled && !model.isGlobalShortcutAvailable {
-                    Label("需要在系统设置中允许 Xcode Switcher 使用辅助功能，然后重新打开 App。", systemImage: "exclamationmark.triangle.fill")
+                    Label("快捷键注册失败，可能已被其他应用占用。请更换组合或重试。", systemImage: "exclamationmark.triangle.fill")
                         .font(.caption)
                         .foregroundStyle(.orange)
+                    Button("重试注册") { model.retryGlobalShortcutRegistration() }
                 }
-                Text("首次使用时，macOS 可能要求授予辅助功能权限。快捷键会唤起主窗口并聚焦搜索框。")
+                Text("快捷键会唤起主窗口并聚焦搜索框。")
                     .font(.caption).foregroundStyle(.secondary)
-                Button("打开辅助功能设置") {
-                    XcodeActions.openAccessibilitySettings()
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
-                        model.refreshGlobalShortcutPermission()
-                    }
-                }
             }
             Section("Shell 集成（不需要管理员授权）") {
                 Text("在 zsh 中加入下面这行后，进入绑定了 Xcode 的项目目录会自动设置 DEVELOPER_DIR。它只影响当前 Shell，不会执行 xcode-select --switch，因此不需要授权，也不改变全机设置。")

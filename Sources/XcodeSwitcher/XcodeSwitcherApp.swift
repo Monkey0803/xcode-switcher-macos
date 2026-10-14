@@ -11,9 +11,12 @@ struct XcodeSwitcherApp: App {
         WindowGroup("Xcode Switcher") {
             ContentView()
                 .environmentObject(appDelegate.model)
+                .background(MainWindowMarker())
         }
         .defaultSize(width: 900, height: 560)
         .windowResizability(.contentMinSize)
+        .restorationBehavior(.disabled)
+        .defaultLaunchBehavior(.presented)
         .commands {
             CommandGroup(replacing: .appSettings) {
                 Button("设置…") { AppDelegate.shared?.showSettings() }
@@ -27,6 +30,18 @@ struct XcodeSwitcherApp: App {
     }
 }
 
+private struct MainWindowMarker: NSViewRepresentable {
+    func makeNSView(context: Context) -> MainWindowTrackingView { MainWindowTrackingView() }
+    func updateNSView(_ nsView: MainWindowTrackingView, context: Context) {}
+}
+
+private final class MainWindowTrackingView: NSView {
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if let window { AppDelegate.shared?.identifyMainWindow(window) }
+    }
+}
+
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     static weak var shared: AppDelegate?
@@ -35,6 +50,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let menu = NSMenu()
     private var settingsWindow: NSWindow?
     private var allVersionsWindow: NSWindow?
+    private var mainWindow: NSWindow?
+    private var shouldHideInitialMainWindow = false
     private var directoryMonitors: [DispatchSourceFileSystemObject] = []
     private var directoryRefreshTask: Task<Void, Never>?
     private let monitorQueue = DispatchQueue(label: "com.yostar.xcodeswitcher.directory-monitor")
@@ -377,7 +394,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if !Self.isRunningUITests {
             startWatchingSearchPaths()
         }
-        applyMenuBarOnly(model.configuration.menuBarOnly)
+        if model.configuration.menuBarOnly {
+            shouldHideInitialMainWindow = true
+            applyMenuBarOnly(true)
+        } else {
+            NSApp.setActivationPolicy(.regular)
+        }
     }
 
     /// Watches the folders that can gain or lose an Xcode installation, so the
@@ -578,8 +600,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         updates.toolTip = model.updateServiceMessage
         menu.addItem(updates)
         menu.addItem(.separator())
-        let shortcut = NSMenuItem(title: String(localized: "全局快捷键：\(model.globalShortcutDisplayName)"), action: nil, keyEquivalent: "")
-        shortcut.isEnabled = false
+        let shortcut = NSMenuItem(title: String(localized: "全局快捷键：\(model.globalShortcutDisplayName)"), action: #selector(openMainWindowAndFocusSearch), keyEquivalent: "")
+        shortcut.target = self
         menu.addItem(shortcut)
         let quit = NSMenuItem(title: String(localized: "退出 Xcode Switcher"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         quit.target = NSApp
@@ -611,6 +633,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func openMainWindow() { model.showMainWindow() }
+    @objc private func openMainWindowAndFocusSearch() { model.showMainWindow(focusSearch: true) }
     @objc private func openDiskCleanup() {
         guard let installation = model.activeInstallation ?? model.selectedInstallation ?? model.installations.first else {
             presentMainWindow()
@@ -628,11 +651,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         NSApp.setActivationPolicy(enabled ? .accessory : .regular)
         if enabled {
             DispatchQueue.main.async {
-                // Only the main window belongs to menu-bar-only mode; the Settings
-                // window keeps its own lifecycle.
-                NSApp.windows
-                    .filter { $0.identifier != Self.settingsWindowIdentifier }
-                    .forEach { $0.orderOut(nil) }
+                self.findMainWindow()?.orderOut(nil)
             }
         } else {
             presentMainWindow()
@@ -641,15 +660,45 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func presentMainWindow(focusSearch: Bool = false) {
         model.refreshIfStale()
-        NSApp.activate(ignoringOtherApps: true)
-        guard let window = NSApp.windows.first(where: { $0.identifier != Self.settingsWindowIdentifier }) ?? NSApp.windows.first else { return }
+        let window = findMainWindow() ?? createMainWindow()
         window.identifier = Self.mainWindowIdentifier
         window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
         if focusSearch {
             DispatchQueue.main.async { [weak self] in
                 self?.model.requestSearchFocus()
             }
         }
+    }
+
+    private func findMainWindow() -> NSWindow? {
+        if let mainWindow { return mainWindow }
+        return NSApp.windows.first { $0.identifier == Self.mainWindowIdentifier }
+    }
+
+    func identifyMainWindow(_ window: NSWindow) {
+        window.identifier = Self.mainWindowIdentifier
+        if shouldHideInitialMainWindow {
+            shouldHideInitialMainWindow = false
+            DispatchQueue.main.async { window.orderOut(nil) }
+        }
+    }
+
+    private func createMainWindow() -> NSWindow {
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 900, height: 560),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable],
+            backing: .buffered,
+            defer: false
+        )
+        window.title = "Xcode Switcher"
+        window.contentViewController = NSHostingController(rootView: ContentView().environmentObject(model))
+        window.setContentSize(NSSize(width: 900, height: 560))
+        centerOnVisibleScreen(window)
+        window.isReleasedWhenClosed = false
+        window.isRestorable = false
+        mainWindow = window
+        return window
     }
 
     /// Centres a window on the screen it will open on, inside its visible frame.

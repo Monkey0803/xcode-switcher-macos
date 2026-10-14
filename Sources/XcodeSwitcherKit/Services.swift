@@ -1,5 +1,6 @@
 import AppKit
 import ApplicationServices
+import Carbon
 import Darwin
 import Foundation
 import Security
@@ -1027,25 +1028,50 @@ public enum XcodeSettingsError: LocalizedError, Sendable {
 @MainActor
 public final class GlobalShortcutService {
     public static let shared = GlobalShortcutService()
-    private var globalMonitor: Any?
-    private var localMonitor: Any?
-    private var shortcut = GlobalShortcut.default
+    private static let hotKeyID = EventHotKeyID(signature: 0x58435357, id: 1)
+    private var hotKey: EventHotKeyRef?
+    private var eventHandler: EventHandlerRef?
     public var onPressed: (() -> Void)?
 
     @discardableResult
     public func start(using shortcut: GlobalShortcut = .default) -> Bool {
-        guard globalMonitor == nil else { return isAccessibilityTrusted }
-        self.shortcut = shortcut
-        let handler: (NSEvent) -> Void = { [weak self] event in
-            guard let self, self.matches(event) else { return }
-            self.onPressed?()
+        if hotKey != nil { return true }
+        let flags = NSEvent.ModifierFlags(rawValue: shortcut.modifierFlags)
+        var modifiers: UInt32 = 0
+        if flags.contains(.command) { modifiers |= UInt32(cmdKey) }
+        if flags.contains(.option) { modifiers |= UInt32(optionKey) }
+        if flags.contains(.control) { modifiers |= UInt32(controlKey) }
+        if flags.contains(.shift) { modifiers |= UInt32(shiftKey) }
+        guard modifiers != 0 else { return false }
+
+        var eventType = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+        let handlerStatus = InstallEventHandler(GetApplicationEventTarget(), { _, event, _ in
+            guard let event else { return OSStatus(eventNotHandledErr) }
+            var receivedID = EventHotKeyID()
+            let parameterStatus = GetEventParameter(
+                event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
+                nil, MemoryLayout<EventHotKeyID>.size, nil, &receivedID
+            )
+            guard parameterStatus == noErr,
+                  receivedID.signature == 0x58435357,
+                  receivedID.id == 1 else { return OSStatus(eventNotHandledErr) }
+            MainActor.assumeIsolated { GlobalShortcutService.shared.onPressed?() }
+            return noErr
+        }, 1, &eventType, nil, &eventHandler)
+        guard handlerStatus == noErr, let eventHandler else { return false }
+
+        var registeredHotKey: EventHotKeyRef?
+        let registrationStatus = RegisterEventHotKey(
+            UInt32(shortcut.keyCode), modifiers, Self.hotKeyID,
+            GetApplicationEventTarget(), 0, &registeredHotKey
+        )
+        guard registrationStatus == noErr, let registeredHotKey else {
+            RemoveEventHandler(eventHandler)
+            self.eventHandler = nil
+            return false
         }
-        globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: .keyDown, handler: handler)
-        localMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-            handler(event)
-            return event
-        }
-        return isAccessibilityTrusted
+        hotKey = registeredHotKey
+        return true
     }
 
     @discardableResult
@@ -1054,23 +1080,11 @@ public final class GlobalShortcutService {
         return start(using: shortcut)
     }
 
-    public var isAccessibilityTrusted: Bool {
-        AXIsProcessTrusted()
-    }
-
-    private func matches(_ event: NSEvent) -> Bool {
-        guard event.keyCode == shortcut.keyCode else { return false }
-        let modifiers = event.modifierFlags
-            .intersection(.deviceIndependentFlagsMask)
-            .intersection([.command, .option, .control, .shift])
-        return modifiers.rawValue == shortcut.modifierFlags
-    }
-
     public func stop() {
-        if let globalMonitor { NSEvent.removeMonitor(globalMonitor) }
-        if let localMonitor { NSEvent.removeMonitor(localMonitor) }
-        globalMonitor = nil
-        localMonitor = nil
+        if let hotKey { UnregisterEventHotKey(hotKey) }
+        if let eventHandler { RemoveEventHandler(eventHandler) }
+        hotKey = nil
+        eventHandler = nil
     }
 }
 

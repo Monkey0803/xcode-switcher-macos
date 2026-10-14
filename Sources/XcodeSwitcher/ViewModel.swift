@@ -190,7 +190,7 @@ final class XcodeViewModel: ObservableObject, StatusReporting, ConfigurationOwni
     func persist() { settings.persist() }
     func toggleGlobalShortcut(_ enabled: Bool) { settings.toggleGlobalShortcut(enabled) }
     func updateGlobalShortcut(_ shortcut: GlobalShortcut) { settings.updateGlobalShortcut(shortcut) }
-    func refreshGlobalShortcutPermission() { settings.refreshGlobalShortcutPermission() }
+    func retryGlobalShortcutRegistration() { settings.retryGlobalShortcutRegistration() }
     func toggleLaunchAtLogin(_ enabled: Bool) { settings.toggleLaunchAtLogin(enabled) }
     func toggleMenuBarOnly(_ enabled: Bool) { settings.toggleMenuBarOnly(enabled) }
     func toggleAutomaticUpdateChecks(_ enabled: Bool) { settings.toggleAutomaticUpdateChecks(enabled) }

@@ -3076,6 +3076,26 @@
         }
       }
     },
+    "快捷键会唤起主窗口并聚焦搜索框。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The shortcut opens the main window and focuses the search field."
+          }
+        }
+      }
+    },
+    "快捷键注册失败，可能已被其他应用占用。请更换组合或重试。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not register the shortcut. Another app may be using it. Choose a different combination or retry."
+          }
+        }
+      }
+    },
     "快捷键组合": {
       "localizations": {
         "en": {
@@ -3232,16 +3252,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Open that Xcode, or run xcodebuild -runFirstLaunch."
-          }
-        }
-      }
-    },
-    "打开辅助功能设置": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open Accessibility Settings"
           }
         }
       }
@@ -6248,6 +6258,16 @@
         }
       }
     },
+    "重试注册": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retry Registration"
+          }
+        }
+      }
+    },
     "错误": {
       "localizations": {
         "en": {
@@ -6390,16 +6410,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "To use this version system-wide, click “Activate This Version”."
-          }
-        }
-      }
-    },
-    "需要在系统设置中允许 Xcode Switcher 使用辅助功能，然后重新打开 App。": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Allow Xcode Switcher to use Accessibility in System Settings, then reopen the app."
           }
         }
       }
@@ -6640,16 +6650,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Preview"
-          }
-        }
-      }
-    },
-    "首次使用时，macOS 可能要求授予辅助功能权限。快捷键会唤起主窗口并聚焦搜索框。": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "macOS may ask for Accessibility permission the first time. The shortcut brings up the main window and focuses the search field."
           }
         }
       }
