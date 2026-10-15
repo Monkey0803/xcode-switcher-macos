@@ -42,6 +42,44 @@ final class XcodeSwitcherUITests: XCTestCase {
         }
     }
 
+    func testAboutWindowShowsGitHubLogo() throws {
+        app.menuBarItems["Xcode Switcher"].click()
+        app.menuBars.menuBarItems["Xcode Switcher"].menus.menuItems["关于 Xcode Switcher"].click()
+
+        let about = app.windows["关于 Xcode Switcher"]
+        XCTAssertTrue(about.waitForExistence(timeout: 5))
+        let githubButton = app.descendants(matching: .any)["about-github-button"]
+        XCTAssertTrue(githubButton.exists)
+
+        let buttonScreenshot = githubButton.screenshot()
+        let bitmap = try XCTUnwrap(NSBitmapImageRep(data: buttonScreenshot.pngRepresentation))
+        func luminance(at x: Int, _ y: Int) -> CGFloat {
+            let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB)
+            return (color?.redComponent ?? 0) * 0.2126
+                + (color?.greenComponent ?? 0) * 0.7152
+                + (color?.blueComponent ?? 0) * 0.0722
+        }
+        let baseline = luminance(at: Int(Double(bitmap.pixelsWide) * 0.06), bitmap.pixelsHigh / 2)
+        var logoPixels = 0
+        for x in Int(Double(bitmap.pixelsWide) * 0.12)..<Int(Double(bitmap.pixelsWide) * 0.34) {
+            for y in Int(Double(bitmap.pixelsHigh) * 0.2)..<Int(Double(bitmap.pixelsHigh) * 0.8) {
+                if abs(luminance(at: x, y) - baseline) > 0.35 { logoPixels += 1 }
+            }
+        }
+        XCTAssertGreaterThan(logoPixels, 10, "GitHub 按钮左侧应显示高对比度 logo")
+
+        let attachment = XCTAttachment(screenshot: about.screenshot())
+        attachment.name = "About window with GitHub logo"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+
+        app.typeKey("w", modifierFlags: .command)
+        XCTAssertEqual(app.windows.matching(identifier: "关于 Xcode Switcher").count, 0)
+        app.menuBarItems["Xcode Switcher"].click()
+        app.menuBars.menuBarItems["Xcode Switcher"].menus.menuItems["关于 Xcode Switcher"].click()
+        XCTAssertEqual(app.windows.matching(identifier: "关于 Xcode Switcher").count, 1)
+    }
+
     func testLanguageSelectorShowsRestartAction() throws {
         // This is the same Command-, route that the user takes from the app's
         // Settings command, rather than constructing the settings view in-process.
@@ -381,6 +419,7 @@ final class XcodeSwitcherUITests: XCTestCase {
     }
 
     func testMainWindowListsFixtureInstallationsAndMarksTheActiveOne() throws {
+        XCTAssertEqual(app.windows.matching(identifier: "XcodeSwitcherMainWindow").count, 1)
         let count = app.staticTexts["installation-count-label"]
         XCTAssertTrue(count.waitForExistence(timeout: 10))
         XCTAssertEqual(text(of: count), "3 个版本")
@@ -403,6 +442,16 @@ final class XcodeSwitcherUITests: XCTestCase {
         // the system default, and no switch has been recorded to roll back to.
         XCTAssertFalse(app.buttons["activate-selected-xcode-button"].isEnabled)
         XCTAssertFalse(app.buttons["rollback-xcode-button"].isEnabled)
+    }
+
+    func testMenuBarOnlyModeCanReturnToMainWindow() throws {
+        app.typeKey(",", modifierFlags: .command)
+        let toggle = app.switches["menu-bar-only-toggle"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 10))
+        toggle.click()
+        XCTAssertEqual(app.windows.matching(identifier: "XcodeSwitcherMainWindow").count, 0)
+        toggle.click()
+        XCTAssertEqual(app.windows.matching(identifier: "XcodeSwitcherMainWindow").count, 1)
     }
 
     func testSearchFieldNarrowsTheInstallationList() throws {

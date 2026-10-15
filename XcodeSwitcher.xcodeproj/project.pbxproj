@@ -8,6 +8,17 @@
 	<string>77</string>
 	<key>objects</key>
 	<dict>
+		<key>6BA685095E85411DEEAE2608</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXFileReference</string>
+			<key>lastKnownFileType</key>
+			<string>sourcecode.swift</string>
+			<key>path</key>
+			<string>AboutView.swift</string>
+			<key>sourceTree</key>
+			<string>&lt;group&gt;</string>
+		</dict>
 		<key>E6501333DBC7310821D53E85</key>
 		<dict>
 			<key>isa</key>
@@ -401,6 +412,28 @@
 			<string>text.xml</string>
 			<key>path</key>
 			<string>MenuBarIcon.svg</string>
+			<key>sourceTree</key>
+			<string>&lt;group&gt;</string>
+		</dict>
+		<key>5953E47B2EB48A24D6B5160D</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXFileReference</string>
+			<key>lastKnownFileType</key>
+			<string>image.png</string>
+			<key>path</key>
+			<string>GitHubMark.png</string>
+			<key>sourceTree</key>
+			<string>&lt;group&gt;</string>
+		</dict>
+		<key>8318143F5EB45C1D1EBCB85B</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXFileReference</string>
+			<key>lastKnownFileType</key>
+			<string>image.png</string>
+			<key>path</key>
+			<string>GitHubMarkWhite.png</string>
 			<key>sourceTree</key>
 			<string>&lt;group&gt;</string>
 		</dict>
@@ -888,6 +921,13 @@
 			<key>targetProxy</key>
 			<string>AE8A73C172D11216C9325E93</string>
 		</dict>
+		<key>207C23F9E34DAF6EEC081A04</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXBuildFile</string>
+			<key>fileRef</key>
+			<string>6BA685095E85411DEEAE2608</string>
+		</dict>
 		<key>653632F22AE69F22F89116F3</key>
 		<dict>
 			<key>isa</key>
@@ -1294,6 +1334,20 @@
 			<key>fileRef</key>
 			<string>00145AA70D792A62FAEFB081</string>
 		</dict>
+		<key>476926F4AFD6164D5DDCABD7</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXBuildFile</string>
+			<key>fileRef</key>
+			<string>5953E47B2EB48A24D6B5160D</string>
+		</dict>
+		<key>2A5816CE66CCC659FDD533AE</key>
+		<dict>
+			<key>isa</key>
+			<string>PBXBuildFile</string>
+			<key>fileRef</key>
+			<string>8318143F5EB45C1D1EBCB85B</string>
+		</dict>
 		<key>7C12CBE6D4F67A5824F71D1F</key>
 		<dict>
 			<key>isa</key>
@@ -1344,6 +1398,7 @@
 			<string>2147483647</string>
 			<key>files</key>
 			<array>
+				<string>207C23F9E34DAF6EEC081A04</string>
 				<string>653632F22AE69F22F89116F3</string>
 				<string>C7DC9AECEFA944B4BB0DF711</string>
 				<string>3DDBD420A1D8C2CDDB0F9A9F</string>
@@ -1398,6 +1453,8 @@
 			<key>files</key>
 			<array>
 				<string>7334445A4762D28B5DB6C5D5</string>
+				<string>476926F4AFD6164D5DDCABD7</string>
+				<string>2A5816CE66CCC659FDD533AE</string>
 			</array>
 			<key>runOnlyForDeploymentPostprocessing</key>
 			<string>0</string>
@@ -1685,7 +1742,7 @@
 			<key>name</key>
 			<string>Release</string>
 		</dict>
-		<key>6C7AD7B5C94E35551A19C80C</key>
+		<key>6E1BF74E3D044898E487C44E</key>
 		<dict>
 			<key>isa</key>
 			<string>XCBuildConfiguration</string>
@@ -1694,7 +1751,7 @@
 				<key>CODE_SIGN_ENTITLEMENTS</key>
 				<string>Resources/Debug.entitlements</string>
 				<key>CURRENT_PROJECT_VERSION</key>
-				<string>15</string>
+				<string>16</string>
 				<key>EXECUTABLE_NAME</key>
 				<string>XcodeSwitcherApp</string>
 				<key>INFOPLIST_FILE</key>
@@ -1705,7 +1762,7 @@
 					<string>@executable_path/../Frameworks</string>
 				</array>
 				<key>MARKETING_VERSION</key>
-				<string>2.3.0</string>
+				<string>2.3.1</string>
 				<key>PRODUCT_BUNDLE_IDENTIFIER</key>
 				<string>com.yostar.xcodeswitcher.debug</string>
 				<key>PRODUCT_MODULE_NAME</key>
@@ -1720,14 +1777,14 @@
 			<key>name</key>
 			<string>Debug</string>
 		</dict>
-		<key>20A1942D6D5AC080C9973EFA</key>
+		<key>20D6CC671D5031021E575090</key>
 		<dict>
 			<key>isa</key>
 			<string>XCBuildConfiguration</string>
 			<key>buildSettings</key>
 			<dict>
 				<key>CURRENT_PROJECT_VERSION</key>
-				<string>15</string>
+				<string>16</string>
 				<key>EXECUTABLE_NAME</key>
 				<string>XcodeSwitcherApp</string>
 				<key>INFOPLIST_FILE</key>
@@ -1738,7 +1795,7 @@
 					<string>@executable_path/../Frameworks</string>
 				</array>
 				<key>MARKETING_VERSION</key>
-				<string>2.3.0</string>
+				<string>2.3.1</string>
 				<key>PRODUCT_BUNDLE_IDENTIFIER</key>
 				<string>com.yostar.xcodeswitcher</string>
 				<key>PRODUCT_MODULE_NAME</key>
@@ -1933,8 +1990,8 @@
 			<string>XCConfigurationList</string>
 			<key>buildConfigurations</key>
 			<array>
-				<string>6C7AD7B5C94E35551A19C80C</string>
-				<string>20A1942D6D5AC080C9973EFA</string>
+				<string>6E1BF74E3D044898E487C44E</string>
+				<string>20D6CC671D5031021E575090</string>
 			</array>
 			<key>defaultConfigurationIsVisible</key>
 			<string>0</string>
@@ -2170,6 +2227,7 @@
 			<string>PBXGroup</string>
 			<key>children</key>
 			<array>
+				<string>6BA685095E85411DEEAE2608</string>
 				<string>E6501333DBC7310821D53E85</string>
 				<string>4B42363FDF665F9DCAD9852D</string>
 				<string>6113E9F3836050B25A3E94D0</string>
@@ -2217,6 +2275,8 @@
 			<array>
 				<string>37A527110920C07C2B23634B</string>
 				<string>D6732E87205445621C2601E3</string>
+				<string>5953E47B2EB48A24D6B5160D</string>
+				<string>8318143F5EB45C1D1EBCB85B</string>
 				<string>00145AA70D792A62FAEFB081</string>
 				<string>DE187E5B8CF1F2812032F275</string>
 				<string>BC0FC7A214DEF5107527CEE0</string>

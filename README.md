@@ -2,7 +2,7 @@
 
 一个原生 macOS 应用，用于发现、诊断和切换本机安装的 Xcode，并为不同项目固定对应的开发环境。
 
-当前版本：`2.3.0`（仅支持 Apple Silicon，最低支持 macOS 15.0）。`v2.2.4` 为上一个公开稳定版本。
+当前版本：`2.3.1`（仅支持 Apple Silicon，最低支持 macOS 15.0）。`v2.3.0` 为上一个公开稳定版本。
 
 ## 下载与安装
 
@@ -37,11 +37,12 @@ cd xcode-switcher-macos && ./build_app.sh
 
 本地构建的产物没有 quarantine 属性，Gatekeeper 不介入。代价是需要 **Xcode 26 或更新**：Liquid Glass 用到的 `NSGlassEffectView` 是 macOS 26 API，运行时 `#available` 无法让旧 SDK 通过编译。
 
-无论哪条路径，**全局快捷键**首次使用时都需要授予辅助功能权限——这与签名无关。
+全局快捷键使用 macOS 系统热键注册，不需要辅助功能权限。自动打开 Xcode 的 Settings 窗口仍需要该权限。
 
 ## 功能
 
 - 菜单栏常驻，支持自定义全局快捷键唤起主窗口并直接聚焦搜索框，默认快捷键为 `⌃⌥⌘X`。
+- “关于 Xcode Switcher”窗口显示当前版本，并提供 GitHub 项目入口。
 - 通过 Spotlight、标准应用目录和自定义目录发现多个 Xcode，支持搜索、收藏和版本别名。
 - 使用进程内复用的系统管理员授权执行 `xcode-select --switch`，同一次运行期间首次切换后可连续切换，切换后自动验证当前 Developer 路径。
 - 查看 Xcode 路径、iPhoneOS SDK、Swift 和当前 `xcode-select` 环境诊断。
@@ -152,7 +153,7 @@ xcodebuild -project XcodeSwitcher.xcodeproj -scheme "Xcode Switcher" \
 
 `xcodebuild` 只产出 `.stringsdata`，**不会**把结果写回源目录的 catalog——那一步在 Xcode IDE 里发生。`Scripts/sync_string_catalog.sh` 调用 `xcstringstool sync` 完成同样的合并，所以在 CI 里也能复现，不依赖有人用 Xcode 打开工程。添加语言时在 catalog 里补 `localizations`，构建会自动产出对应的 `<lang>.lproj/Localizable.strings`。
 
-当前语言：界面源语言为 `zh-Hans`，并提供 **English** 译文（237 个键中 220 条已翻译）。翻译术语与规则见 [TRANSLATION.md](TRANSLATION.md)；`Scripts/verify_string_catalog.sh` 会校验占位符一致性，并已接入 CI。
+当前语言：界面源语言为 `zh-Hans`，并提供 **English** 译文。翻译术语与规则见 [TRANSLATION.md](TRANSLATION.md)；`Scripts/verify_string_catalog.sh` 会校验占位符一致性并统计翻译覆盖情况，该检查已接入 CI。
 
 ```bash
 # 校验 catalog（占位符、换行、stale 条目）
@@ -287,7 +288,7 @@ export SPARKLE_PRIVATE_KEY_FILE="/secure/path/sparkle-private-key"
 
 ### 发布验收
 
-1. 在真实 Apple Silicon 机器上验证首次启动、辅助功能授权、管理员授权和多个 Xcode 版本切换。
+1. 在真实 Apple Silicon 机器上验证首次启动、全局快捷键、自动打开 Xcode Settings 所需的辅助功能授权、管理员授权和多个 Xcode 版本切换。
 2. 运行 `./run_smoke_test.sh`，确认测试、Apple Silicon 架构、嵌套签名和实际启动通过；发布工作流会在打包前运行 XCUITest 套件。**它只在发版时跑**，不跟着每次改动跑（见 `AGENTS.md`）。
 3. 确认 `CFBundleIdentifier`、应用名称和图标的发布归属，再推送与 `Info.plist` 中版本一致的 `v<version>` 标签。等发布工作流成功并生成 GitHub Release。
 4. 从 GitHub Release 下载**正式发布的** ZIP、DMG 和 `SHA256SUMS`，验证哈希与两个包中的 App 一致，再从下载的包运行 App 和内嵌 CLI。不要用本地构建包代替这一步。`SHA256SUMS` 中带有 CI 路径 `release/local/`；三个文件下载到同一目录时，可执行 `sed 's@release/local/@@' SHA256SUMS | shasum -a 256 -c -`。
@@ -317,6 +318,6 @@ Xcode 发现方式包括 Spotlight 和 `/Applications`、`~/Applications` 的直
 
 每次覆盖配置前会保留 `configuration.json.bak`，并在同目录的 `backups/` 下写入时间戳历史副本。
 
-首次使用全局快捷键需要在“系统设置 → 隐私与安全性 → 辅助功能”中允许本应用监听键盘事件。进入“设置 → 通用”，点击快捷键组合区域并按下带修饰键的组合即可录制；按下 `Esc` 可取消录制。
+全局快捷键不需要辅助功能权限。进入“设置 → 通用”，点击快捷键组合区域并按下带修饰键的组合即可录制；按下 `Esc` 可取消录制。若组合键已被其他应用占用，设置页会提示注册失败，可更换组合键后重试。
 
 每个 Xcode 条目右侧都有 Finder 按钮，可直接在 Finder 中定位对应的 `.app`。应用图标由项目内的 `Resources/AppIcon.svg` 自动转换为 `AppIcon.icns` 并写入构建产物。

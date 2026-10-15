@@ -16,8 +16,11 @@ struct XcodeSwitcherApp: App {
         .defaultSize(width: 900, height: 560)
         .windowResizability(.contentMinSize)
         .restorationBehavior(.disabled)
-        .defaultLaunchBehavior(.presented)
+        .defaultLaunchBehavior(.suppressed)
         .commands {
+            CommandGroup(replacing: .appInfo) {
+                Button("关于 Xcode Switcher") { AppDelegate.shared?.showAbout() }
+            }
             CommandGroup(replacing: .appSettings) {
                 Button("设置…") { AppDelegate.shared?.showSettings() }
                     .keyboardShortcut(",", modifiers: .command)
@@ -49,9 +52,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem!
     private let menu = NSMenu()
     private var settingsWindow: NSWindow?
+    private var aboutWindow: NSWindow?
     private var allVersionsWindow: NSWindow?
     private var mainWindow: NSWindow?
-    private var shouldHideInitialMainWindow = false
     private var directoryMonitors: [DispatchSourceFileSystemObject] = []
     private var directoryRefreshTask: Task<Void, Never>?
     private let monitorQueue = DispatchQueue(label: "com.yostar.xcodeswitcher.directory-monitor")
@@ -395,11 +398,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             startWatchingSearchPaths()
         }
         if model.configuration.menuBarOnly {
-            shouldHideInitialMainWindow = true
             applyMenuBarOnly(true)
         } else {
             NSApp.setActivationPolicy(.regular)
+            // AppKit owns the single main window; the WindowGroup supplies the
+            // app commands but is suppressed at launch.
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.findMainWindow() == nil else { return }
+                self.presentMainWindow()
+            }
         }
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if !flag && !model.configuration.menuBarOnly {
+            presentMainWindow()
+        }
+        // The delegate has handled the event; AppKit must not open another window.
+        return false
     }
 
     /// Watches the folders that can gain or lose an Xcode installation, so the
@@ -599,6 +615,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         updates.isEnabled = !model.isCheckingRelease
         updates.toolTip = model.updateServiceMessage
         menu.addItem(updates)
+        let about = NSMenuItem(title: String(localized: "关于 Xcode Switcher"), action: #selector(showAbout), keyEquivalent: "")
+        about.target = self
+        menu.addItem(about)
         menu.addItem(.separator())
         let shortcut = NSMenuItem(title: String(localized: "全局快捷键：\(model.globalShortcutDisplayName)"), action: #selector(openMainWindowAndFocusSearch), keyEquivalent: "")
         shortcut.target = self
@@ -678,8 +697,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func identifyMainWindow(_ window: NSWindow) {
         window.identifier = Self.mainWindowIdentifier
-        if shouldHideInitialMainWindow {
-            shouldHideInitialMainWindow = false
+        // A WindowGroup opened explicitly must not duplicate AppKit's window.
+        if let mainWindow, mainWindow !== window {
+            DispatchQueue.main.async { window.close() }
+            return
+        }
+        if model.configuration.menuBarOnly {
             DispatchQueue.main.async { window.orderOut(nil) }
         }
     }
@@ -782,6 +805,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             guard let window else { return }
             self.centerOnVisibleScreen(window)
         }
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    @objc func showAbout() {
+        if let aboutWindow {
+            aboutWindow.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+            return
+        }
+
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 284, height: 205),
+            styleMask: [.titled, .closable],
+            backing: .buffered,
+            defer: false
+        )
+        window.title = String(localized: "关于 Xcode Switcher")
+        window.titleVisibility = .hidden
+        window.contentViewController = NSHostingController(rootView: AboutView())
+        window.isReleasedWhenClosed = false
+        centerOnVisibleScreen(window)
+        aboutWindow = window
+        window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
     }
 }

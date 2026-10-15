@@ -263,6 +263,7 @@
     },
     "GM": {},
     "GM Seed %lld": {},
+    "GitHub": {},
     "GitHub Release 标签无效：%@。": {
       "localizations": {
         "en": {
@@ -1168,6 +1169,16 @@
           "stringUnit": {
             "state": "new",
             "value": "共 %1$lld 个目录，可释放约 %2$@。"
+          }
+        }
+      }
+    },
+    "关于 Xcode Switcher": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "About Xcode Switcher"
           }
         }
       }

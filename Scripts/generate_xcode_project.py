@@ -37,8 +37,8 @@ CLI_PRODUCT = "xcodeswitcher"
 
 BUNDLE_IDENTIFIER = "com.yostar.xcodeswitcher"
 DEPLOYMENT_TARGET = "15.0"
-MARKETING_VERSION = "2.3.0"
-BUILD_NUMBER = "15"
+MARKETING_VERSION = "2.3.1"
+BUILD_NUMBER = "16"
 SWIFT_VERSION = "5.0"
 SPARKLE_VERSION = "2.9.6"
 LOCALIZABLE_CATALOG = "Localizable.xcstrings"
@@ -199,6 +199,24 @@ def build_objects() -> tuple[dict, str]:
             "isa": "PBXFileReference",
             "lastKnownFileType": "text.xml",
             "path": "MenuBarIcon.svg",
+            "sourceTree": "<group>",
+        },
+    )
+    github_mark_ref = add(
+        oid("file", "Resources", "GitHubMark.png"),
+        {
+            "isa": "PBXFileReference",
+            "lastKnownFileType": "image.png",
+            "path": "GitHubMark.png",
+            "sourceTree": "<group>",
+        },
+    )
+    github_mark_white_ref = add(
+        oid("file", "Resources", "GitHubMarkWhite.png"),
+        {
+            "isa": "PBXFileReference",
+            "lastKnownFileType": "image.png",
+            "path": "GitHubMarkWhite.png",
             "sourceTree": "<group>",
         },
     )
@@ -474,6 +492,14 @@ def build_objects() -> tuple[dict, str]:
         oid("buildFile", APP_TARGET, LOCALIZABLE_CATALOG),
         {"isa": "PBXBuildFile", "fileRef": catalog_ref},
     )
+    github_mark_build_file = add(
+        oid("buildFile", APP_TARGET, "GitHubMark.png"),
+        {"isa": "PBXBuildFile", "fileRef": github_mark_ref},
+    )
+    github_mark_white_build_file = add(
+        oid("buildFile", APP_TARGET, "GitHubMarkWhite.png"),
+        {"isa": "PBXBuildFile", "fileRef": github_mark_white_ref},
+    )
 
     sparkle_build_file = add(
         oid("buildFile", APP_TARGET, "Sparkle"),
@@ -524,7 +550,7 @@ def build_objects() -> tuple[dict, str]:
         {
             "isa": "PBXResourcesBuildPhase",
             "buildActionMask": MAX_BUILD_ACTION_MASK,
-            "files": [catalog_build_file],
+            "files": [catalog_build_file, github_mark_build_file, github_mark_white_build_file],
             "runOnlyForDeploymentPostprocessing": "0",
         },
     )
@@ -954,7 +980,7 @@ def build_objects() -> tuple[dict, str]:
         resources_group,
         {
             "isa": "PBXGroup",
-            "children": [app_icon_ref, menu_icon_ref, catalog_ref, info_plist_ref, entitlements_ref],
+            "children": [app_icon_ref, menu_icon_ref, github_mark_ref, github_mark_white_ref, catalog_ref, info_plist_ref, entitlements_ref],
             "path": "Resources",
             "sourceTree": "<group>",
         },

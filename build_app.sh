@@ -22,6 +22,8 @@ localization_dir="$script_dir/build/l10n"
   --output-directory "$localization_dir"
 /usr/bin/ditto "$localization_dir" "$resources_dir"
 cp "$script_dir/Resources/Info.plist" "$app_bundle/Contents/Info.plist"
+cp "$script_dir/Resources/GitHubMark.png" "$resources_dir/GitHubMark.png"
+cp "$script_dir/Resources/GitHubMarkWhite.png" "$resources_dir/GitHubMarkWhite.png"
 /bin/rm -f "$macos_dir/XcodeSwitcher"
 
 # SPARKLE_FRAMEWORK_PATH lets a caller supply an already-downloaded

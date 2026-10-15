@@ -2058,6 +2058,7 @@ struct GeneralSettingsView: View {
                     get: { model.configuration.menuBarOnly },
                     set: { model.toggleMenuBarOnly($0) }
                 ))
+                .accessibilityIdentifier("menu-bar-only-toggle")
                 Toggle("自动检查更新", isOn: Binding(
                     get: { model.configuration.automaticallyChecksForUpdates },
                     set: { model.toggleAutomaticUpdateChecks($0) }

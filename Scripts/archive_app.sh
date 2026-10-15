@@ -58,6 +58,8 @@ app="$archive_path/Products/Applications/Xcode Switcher.app"
 [[ -d "$app/Contents/Frameworks/Sparkle.framework" ]] || fail "缺少 Sparkle.framework"
 [[ -f "$app/Contents/Resources/AppIcon.icns" ]] || fail "缺少 AppIcon.icns"
 [[ -f "$app/Contents/Resources/MenuBarIcon.png" ]] || fail "缺少 MenuBarIcon.png"
+[[ -f "$app/Contents/Resources/GitHubMark.png" ]] || fail "缺少 GitHubMark.png"
+[[ -f "$app/Contents/Resources/GitHubMarkWhite.png" ]] || fail "缺少 GitHubMarkWhite.png"
 
 /usr/bin/lipo "$app/Contents/MacOS/XcodeSwitcherApp" -verify_arch arm64 >/dev/null || fail "主可执行文件不是 arm64"
 /usr/bin/lipo "$app/Contents/MacOS/xcodeswitcher" -verify_arch arm64 >/dev/null || fail "CLI 不是 arm64"
