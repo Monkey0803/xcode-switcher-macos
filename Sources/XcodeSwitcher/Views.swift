@@ -5,9 +5,8 @@ import UniformTypeIdentifiers
 import XcodeSwitcherKit
 
 /// Prominent actions adopt Liquid Glass on macOS 26 and later; older systems keep
-/// the previous bordered style. SwiftUI ships glass only as button styles on this
-/// platform — `.glassEffect()` and `GlassEffectContainer` are not available for
-/// macOS, where Liquid Glass is an AppKit feature.
+/// the previous bordered style. SwiftUI also provides `.glassEffect()` and
+/// `GlassEffectContainer` on macOS 26+ (declared in SwiftUICore).
 private struct ProminentActionButtonStyle: ViewModifier {
     func body(content: Content) -> some View {
         // The decision is pure and tested in both directions; this call site can
@@ -27,6 +26,26 @@ private struct ProminentActionButtonStyle: ViewModifier {
 extension View {
     func prominentActionStyle() -> some View {
         modifier(ProminentActionButtonStyle())
+    }
+}
+
+/// Keep native controls at their ideal width; stack them when the row cannot fit.
+/// Both arrangements share the same content so actions and availability stay in sync.
+struct AdaptiveActionRow<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                content
+            }
+            .fixedSize(horizontal: true, vertical: false)
+
+            VStack(alignment: .leading, spacing: 10) {
+                content
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -212,6 +231,7 @@ struct ContentView: View {
                 Button(model.selectedInstallation.map { model.isActive($0) } == true ? "已激活" : "激活所选 Xcode") {
                     model.activateSelection()
                 }
+                    .prominentActionStyle()
                     .keyboardShortcut(.defaultAction)
                     .disabled(model.selectedInstallation == nil || model.selectedInstallation.map { model.isActive($0) } == true || model.isSwitching)
                     .accessibilityIdentifier("activate-selected-xcode-button")
@@ -1367,14 +1387,14 @@ struct RuntimeSectionView: View {
             Text("未检测到 Simulator Runtime。")
                 .foregroundStyle(.secondary)
         }
-        HStack {
+        AdaptiveActionRow {
             Picker("Runtime 平台", selection: $platform) {
                 ForEach(SimulatorPlatform.allCases) { candidate in
                     Text(candidate.displayName).tag(candidate)
                 }
             }
             .labelsHidden()
-            .fixedSize()
+            .fixedSize(horizontal: false, vertical: true)
             .help("选择要下载的 Simulator Runtime 平台")
             .disabled(download.isDownloading)
             Button(isPlatformInstalled ? String(localized: "Runtime 已安装") : String(localized: "下载 \(platform.displayName) Runtime")) {
@@ -1786,7 +1806,7 @@ struct SettingsView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .frame(width: 760, height: 600)
+        .frame(minWidth: 640, idealWidth: 760, minHeight: 480, idealHeight: 600)
     }
 }
 
@@ -1800,6 +1820,8 @@ struct ShortcutRecorderView: NSViewRepresentable {
     @Binding var shortcut: GlobalShortcut
     @Binding var isRecording: Bool
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
 
     func makeNSView(context: Context) -> ShortcutRecorderNSView {
         let view = ShortcutRecorderNSView()
@@ -1819,7 +1841,7 @@ struct ShortcutRecorderView: NSViewRepresentable {
         nsView.shortcut = shortcut
         nsView.isRecording = isRecording
         nsView.isEnabled = isEnabled
-        nsView.needsDisplay = true
+        nsView.updateAppearance(reduceTransparency: reduceTransparency, increasedContrast: contrast == .increased)
     }
 }
 
@@ -1830,12 +1852,12 @@ final class PassthroughLabel: NSTextField {
 
 /// Custom control for recording a global shortcut.
 ///
-/// macOS exposes Liquid Glass through AppKit (`NSGlassEffectView`); SwiftUI only
-/// ships the glass *button styles* on this platform. From macOS 26 on the control
-/// uses a glass background. The label lives in its own `NSTextField` because a
+/// Keeps the AppKit recorder's native `NSGlassEffectView` on macOS 26+, material
+/// on older systems, and an opaque fill when transparency is reduced. SwiftUI's
+/// environment forwards accessibility changes without recreating the recorder.
+/// The label lives in its own `NSTextField` because a
 /// view's own `draw(_:)` output renders behind its subviews — the previous
-/// implementation painted both the background and the text itself. Older systems
-/// keep the hand-drawn rounded rectangle.
+/// implementation painted both the background and the text itself.
 final class ShortcutRecorderNSView: NSView {
     var shortcut = GlobalShortcut.default {
         didSet {
@@ -1849,12 +1871,14 @@ final class ShortcutRecorderNSView: NSView {
             updateAccessibilityValue()
             updateTitle()
             updateGlassTint()
+            materialBackground?.isHidden = isRecording
         }
     }
     var isEnabled = true {
         didSet {
             needsDisplay = true
             updateTitle()
+            setAccessibilityEnabled(isEnabled)
         }
     }
     var onCapture: ((GlobalShortcut) -> Void)?
@@ -1862,12 +1886,16 @@ final class ShortcutRecorderNSView: NSView {
 
     private let titleField = PassthroughLabel(labelWithString: "")
     private var glassBackground: NSView?
-    private static let cornerRadius: CGFloat = 6
+    private var materialBackground: NSVisualEffectView?
+    private var reduceTransparency = false
+    private var increasedContrast = false
+    private static let cornerRadius: CGFloat = 10
 
     override var acceptsFirstResponder: Bool { true }
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
+        wantsLayer = true
         titleField.alignment = .center
         titleField.font = .systemFont(ofSize: 13, weight: .medium)
         titleField.isEditable = false
@@ -1900,13 +1928,60 @@ final class ShortcutRecorderNSView: NSView {
         installGlassBackgroundIfAvailable()
     }
 
-    /// Adds the Liquid Glass background on macOS 26 and later. Kept separate from
-    /// `viewDidMoveToWindow` so it can be exercised without a window.
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        updateBorder()
+        needsDisplay = true
+    }
+
+    func updateAppearance(reduceTransparency: Bool, increasedContrast: Bool) {
+        self.reduceTransparency = reduceTransparency
+        self.increasedContrast = increasedContrast
+        installGlassBackgroundIfAvailable()
+        updateBorder()
+        needsDisplay = true
+    }
+
+    private func updateBorder() {
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            layer?.cornerRadius = Self.cornerRadius
+            layer?.borderWidth = increasedContrast ? 1 : (glassBackground == nil ? 0.5 : 0)
+            layer?.borderColor = (increasedContrast ? NSColor.labelColor : NSColor.separatorColor).cgColor
+        }
+    }
+
+    /// Reconciles the background in both directions when accessibility changes.
     func installGlassBackgroundIfAvailable() {
-        guard AppearanceDecisions.shouldInstallGlass(
+        let surface = AppearanceDecisions.recorderSurface(
             glassAvailable: AppearanceDecisions.isGlassAvailable,
-            alreadyInstalled: glassBackground != nil
-        ) else { return }
+            reduceTransparency: reduceTransparency
+        )
+        if surface != .glass {
+            glassBackground?.removeFromSuperview()
+            glassBackground = nil
+        }
+        if surface != .material {
+            materialBackground?.removeFromSuperview()
+            materialBackground = nil
+        }
+        defer {
+            updateTitle()
+            updateBorder()
+            needsDisplay = true
+        }
+        if surface == .material, materialBackground == nil {
+            let material = NSVisualEffectView()
+            material.material = .contentBackground
+            material.blendingMode = .withinWindow
+            material.state = .active
+            material.isHidden = isRecording
+            material.wantsLayer = true
+            material.layer?.cornerRadius = Self.cornerRadius
+            material.layer?.masksToBounds = true
+            installBackground(material)
+            materialBackground = material
+        }
+        guard surface == .glass, glassBackground == nil else { return }
         // Only the reference to the macOS 26 type needs the check itself.
         guard #available(macOS 26.0, *) else { return }
         let glass = NSGlassEffectView()
@@ -1916,17 +1991,20 @@ final class ShortcutRecorderNSView: NSView {
         // using it would raise the *build* requirement to the macOS 27 SDK —
         // including for CI. Interactivity is deliberately left off so the project
         // builds with the macOS 26 SDK; see the migration notes for restoring it.
-        glass.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(glass, positioned: .below, relativeTo: nil)
-        NSLayoutConstraint.activate([
-            glass.leadingAnchor.constraint(equalTo: leadingAnchor),
-            glass.trailingAnchor.constraint(equalTo: trailingAnchor),
-            glass.topAnchor.constraint(equalTo: topAnchor),
-            glass.bottomAnchor.constraint(equalTo: bottomAnchor),
-        ])
+        installBackground(glass)
         glassBackground = glass
         updateGlassTint()
-        updateTitle()
+    }
+
+    private func installBackground(_ background: NSView) {
+        background.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(background, positioned: .below, relativeTo: nil)
+        NSLayoutConstraint.activate([
+            background.leadingAnchor.constraint(equalTo: leadingAnchor),
+            background.trailingAnchor.constraint(equalTo: trailingAnchor),
+            background.topAnchor.constraint(equalTo: topAnchor),
+            background.bottomAnchor.constraint(equalTo: bottomAnchor),
+        ])
     }
 
     private func updateGlassTint() {
@@ -2005,16 +2083,12 @@ final class ShortcutRecorderNSView: NSView {
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        // The glass background covers this drawing on macOS 26 and later.
-        guard glassBackground == nil else { return }
+        guard glassBackground == nil, materialBackground == nil || isRecording else { return }
         let rect = bounds.insetBy(dx: 1, dy: 1)
         let path = NSBezierPath(roundedRect: rect, xRadius: Self.cornerRadius, yRadius: Self.cornerRadius)
-        let background = isRecording ? NSColor.controlAccentColor : NSColor.controlBackgroundColor
-        (isEnabled ? background : NSColor.controlBackgroundColor.withAlphaComponent(0.5)).setFill()
+        let background = isRecording && isEnabled ? NSColor.controlAccentColor : NSColor.controlBackgroundColor
+        background.setFill()
         path.fill()
-        NSColor.separatorColor.withAlphaComponent(isEnabled ? 0.8 : 0.4).setStroke()
-        path.lineWidth = 1
-        path.stroke()
     }
 }
 
@@ -2072,10 +2146,12 @@ struct GeneralSettingsView: View {
                 Text("使用发布索引检查已安装 Xcode 的同一主版本更新。首次启用时会请求通知权限。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                HStack {
-                    Button("检查更新…") { model.checkForUpdates() }
-                        .disabled(model.isCheckingRelease)
-                    Button("打开 GitHub Releases") { model.openReleasePage() }
+                VStack(alignment: .leading, spacing: 8) {
+                    AdaptiveActionRow {
+                        Button("检查更新…") { model.checkForUpdates() }
+                            .disabled(model.isCheckingRelease)
+                        Button("打开 GitHub Releases") { model.openReleasePage() }
+                    }
                     Text(model.updateServiceMessage)
                         .font(.caption)
                         .foregroundStyle(model.isError ? Color.orange : Color.secondary)
@@ -2136,7 +2212,7 @@ struct GeneralSettingsView: View {
                         ),
                         isRecording: $isRecordingShortcut
                     )
-                    .frame(width: 190, height: 30)
+                    .frame(minWidth: 190, idealWidth: 220, maxWidth: 240, minHeight: 28, maxHeight: 28)
                     .disabled(!model.configuration.globalShortcutEnabled)
                 }
                 if model.configuration.globalShortcutEnabled && !model.isGlobalShortcutAvailable {

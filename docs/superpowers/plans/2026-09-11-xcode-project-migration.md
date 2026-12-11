@@ -59,16 +59,23 @@ CLI 直接复用 app 的源文件（Xcode 允许一个文件属于多个 target�
 
 ## Liquid Glass 适配（P2-15）
 
-**关键事实：macOS 上没有 SwiftUI 的 `.glassEffect()`。** 本机 SDK 的
-`SwiftUI.swiftmodule` 里 `glassEffect` / `GlassEffectContainer` 出现 0 次；macOS 侧 SwiftUI 只提供
-glass **按钮样式**（`.glass`、`.glassProminent`，`@available(macOS 26.0)`）。Liquid Glass 在 macOS
-上是 **AppKit 特性**：`NSGlassEffectView` 与 `NSGlassEffectContainerView`（macOS 26.0+），
-其中 `effectIsInteractive` 是 macOS 27.0+。任何「macOS 上用 `.glassEffect()`」的写法都不成立。
+**API 更正（2026-12-11）：SwiftUI 的 `.glassEffect()` 与 `GlassEffectContainer` 均支持
+macOS 26.0+。** 已在 Xcode 26.3 与 27.3 SDK 的 `SwiftUICore.swiftmodule` 接口中核实。
+原先只搜索 `SwiftUI.swiftmodule`，遗漏了 SwiftUI 重导出的 SwiftUICore，因而得出了错误结论。
+SwiftUI 同时提供 `.glass` / `.glassProminent` 按钮样式；AppKit 提供 `NSGlassEffectView` 与
+`NSGlassEffectContainerView`。本项目保留 AppKit 快捷键录制控件，是为了复用现有键盘事件、
+焦点与可访问性实现，并非 SwiftUI 缺少玻璃 API。`NSGlassEffectView.effectIsInteractive`
+仍需 macOS 27.0 SDK，当前代码保持 macOS 26 SDK 可编译。
 
-已实施（全部按 `#available` 分支，最低部署目标仍是 13.0）：
+当前适配保留系统浅深色：快捷键控件在 macOS 26+ 使用 `.regular` 原生玻璃，更早系统使用
+`NSVisualEffectView` 材质；降低透明度时移除材质，使用不透明系统背景。增强对比度时增加清晰边界，
+并通过 SwiftUI 环境响应设置的实时变化。控件没有自定义缩放或过渡动画，无需新增动画降级分支。
+主要按钮继续使用系统按钮样式，由系统处理其无障碍外观。
+
+初次实施时最低部署目标为 13.0；当前项目最低支持 macOS 15，玻璃 API 仍按 `#available` 分支：
 
 - `ShortcutRecorderNSView`：macOS 26+ 用 `NSGlassEffectView` 作背景，录制时用 `tintColor` 表达状态，
-  更早系统保留原有自绘圆角矩形。由于父视图的 `draw(_:)` 输出位于子视图**下方**，标签改为独立的
+  更早系统使用原生材质，降低透明度时使用自绘实心圆角矩形。由于父视图的 `draw(_:)` 输出位于子视图**下方**，标签改为独立的
   `NSTextField`（`hitTest` 返回 nil，不吞点击）。
 - 主要操作按钮（「设为系统默认 Xcode」「应用并打开」）在 macOS 26+ 使用 `.glassProminent`，
   更早系统仍是 `.borderedProminent`。

@@ -1,10 +1,10 @@
 import AppKit
+import SwiftUI
 import Testing
 @testable import XcodeSwitcher
 
-/// macOS adopts Liquid Glass through AppKit (`NSGlassEffectView`); SwiftUI only
-/// ships the glass button styles here. These tests run the macOS 26 branch for
-/// real on a current machine.
+/// The recorder retains its AppKit glass background; SwiftUI glass effects are
+/// also available on macOS 26+. Exercise the actual recorder subviews here.
 @MainActor
 @Suite("Liquid Glass 适配")
 struct LiquidGlassAdoptionTests {
@@ -15,7 +15,7 @@ struct LiquidGlassAdoptionTests {
     }
 
     private func makeRecorder() -> ShortcutRecorderNSView {
-        ShortcutRecorderNSView(frame: NSRect(x: 0, y: 0, width: 190, height: 30))
+        ShortcutRecorderNSView(frame: NSRect(x: 0, y: 0, width: 220, height: 28))
     }
 
     @Test("安装玻璃背景前后：macOS 26+ 有且仅有 1 个，更早系统为 0")
@@ -39,6 +39,51 @@ struct LiquidGlassAdoptionTests {
         view.installGlassBackgroundIfAvailable()
         view.installGlassBackgroundIfAvailable()
         #expect(glassSubviews(of: view).count <= 1)
+    }
+
+    @Test("降低透明度移除材质，恢复后只安装一层背景并保留录制状态")
+    func transparencyChangesReconcileBackground() {
+        let view = makeRecorder()
+        view.installGlassBackgroundIfAvailable()
+        view.isRecording = true
+        for _ in 0..<3 {
+            view.updateAppearance(reduceTransparency: true, increasedContrast: false)
+            #expect(view.subviews.count == 1, "实心模式只保留文字子视图")
+            #expect(view.isRecording)
+            #expect(view.accessibilityValue() != nil)
+            view.updateAppearance(reduceTransparency: false, increasedContrast: false)
+            #expect(view.subviews.count == 2, "恢复后只有文字和一层材质")
+        }
+        if #available(macOS 26.0, *) {
+            #expect((glassSubviews(of: view).first as? NSGlassEffectView)?.tintColor != nil)
+        }
+    }
+
+    @Test("增强对比度边界随设置实时更新，禁用状态可访问")
+    func contrastAndDisabledStateUpdate() {
+        let view = makeRecorder()
+        view.updateAppearance(reduceTransparency: true, increasedContrast: true)
+        #expect(view.layer?.borderWidth == 1)
+        view.updateAppearance(reduceTransparency: true, increasedContrast: false)
+        #expect(view.layer?.borderWidth == 0.5)
+        view.isEnabled = false
+        #expect(!view.isAccessibilityEnabled())
+        #expect(!view.accessibilityPerformPress())
+        view.isEnabled = true
+        #expect(view.isAccessibilityEnabled())
+    }
+
+    @Test("操作行随可用宽度在横排与纵排之间切换")
+    func actionRowFitsNarrowAndWideContainers() {
+        func height(at width: CGFloat) -> CGFloat {
+            let host = NSHostingView(rootView: AdaptiveActionRow {
+                Color.clear.frame(width: 180, height: 28)
+                Color.clear.frame(width: 180, height: 28)
+            }.frame(width: width))
+            return host.fittingSize.height
+        }
+        #expect(height(at: 400) == 28)
+        #expect(height(at: 300) == 66)
     }
 
     @Test("录制状态用玻璃着色表达，而不是重绘背景")

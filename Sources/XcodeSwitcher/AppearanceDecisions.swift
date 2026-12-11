@@ -9,6 +9,12 @@ import Foundation
 /// pure function over the availability flag, so tests cover both branches
 /// everywhere; only the reference to the macOS 26 types stays behind the check.
 enum AppearanceDecisions {
+    enum RecorderSurface: Equatable {
+        case glass
+        case material
+        case solid
+    }
+
     enum ProminentButtonStyle: Equatable {
         case glass
         case bordered
@@ -26,17 +32,17 @@ enum AppearanceDecisions {
         glassAvailable ? .glass : .bordered
     }
 
-    /// Called every time the view moves to a window, so it must not install a
-    /// second background.
-    static func shouldInstallGlass(glassAvailable: Bool, alreadyInstalled: Bool) -> Bool {
-        glassAvailable && !alreadyInstalled
+    static func recorderSurface(glassAvailable: Bool, reduceTransparency: Bool) -> RecorderSurface {
+        if reduceTransparency { return .solid }
+        return glassAvailable ? .glass : .material
     }
 
     /// White is only readable on the flat accent fill used while recording without
     /// glass; with glass, and otherwise, the standard label colours apply.
     static func shortcutTitleColor(isRecording: Bool, usesGlass: Bool, isEnabled: Bool) -> ShortcutTitleColor {
+        guard isEnabled else { return .disabled }
         if isRecording, !usesGlass { return .white }
-        return isEnabled ? .label : .disabled
+        return .label
     }
 
     /// Whether this process can use the macOS 26 Liquid Glass types at all.

@@ -234,7 +234,7 @@
 - 接入 String Catalog：`Resources/Localizable.xcstrings`（源语言 `zh-Hans`）收录 232 个字符串键，覆盖视图字面量、状态栏消息、模型层标签与菜单项；新增 `Scripts/sync_string_catalog.sh` 在命令行把编译器提取结果合并回 catalog（`xcodebuild` 不会自动做这一步）。
 - CI 改为两个 job：`macos-26` 上用 `xcodebuild build test` 验证 Xcode 工程并校验 String Catalog 与源码同步，脚本路径继续由 `run_smoke_test.sh` 完整验证；`release.yml` 的 runner 同步升级。
 - 构建门槛提升为 Xcode 26（macOS 26 SDK）；`effectIsInteractive` 属 macOS 27 API，为不把门槛推到 beta 工具链而暂未启用，恢复方式记录在设计文档中。
-- 适配 Liquid Glass（macOS 26+）：快捷键录制控件改用 `NSGlassEffectView` 背景、录制状态用玻璃着色表达，主要操作按钮改用 `.glassProminent`；macOS 13–25 保持原有外观。注意 macOS 上 SwiftUI 没有 `.glassEffect()`，Liquid Glass 是 AppKit 特性。
+- 适配 Liquid Glass（macOS 26+）：快捷键录制控件改用 `NSGlassEffectView` 背景、录制状态用玻璃着色表达，主要操作按钮改用 `.glassProminent`；macOS 13–25 保持原有外观。更正：SwiftUI 的 `.glassEffect()` 与 `GlassEffectContainer` 同样支持 macOS 26+；此处采用 AppKit 是实现选择。
 - 修正本次改动引入的可访问性回归：录制控件的标签改为真实文本控件后，控件本身不再是 AX 元素；现已恢复为可访问按钮并在实机 AX 树确认。
 - 界面文案改为可本地化：49 处状态栏消息、28 处模型层标签、9 处菜单项标题与 7 处视图参数改用 `String(localized:)`；源语言下运行时行为不变。
 

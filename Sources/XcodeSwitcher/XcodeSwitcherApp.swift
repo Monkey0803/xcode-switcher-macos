@@ -816,7 +816,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
 
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 284, height: 205),
+            contentRect: NSRect(x: 0, y: 0, width: 320, height: 260),
             styleMask: [.titled, .closable],
             backing: .buffered,
             defer: false

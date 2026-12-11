@@ -60,7 +60,7 @@ cd xcode-switcher-macos && ./build_app.sh
 - 自动读取项目或上级目录中的 `.xcode-version`、`.tool-versions`，匹配对应 Xcode；绑定版本或项目路径失效时会阻止误开并给出提示。
 - 项目要求的版本若同时匹配多个安装包（例如 27.0 的 Beta 与正式版），会列出构建号和路径并阻止自动打开或注入 `DEVELOPER_DIR`；可在项目页固定其中一个安装，或在 `.xcode-switcher.json` 中使用唯一别名或完整路径。
 - 一键打开指定 Xcode，或打开注入对应 `DEVELOPER_DIR` 的 Terminal。
-- 在 macOS 26 及以上按 Liquid Glass 呈现：自绘的快捷键录制控件改用 `NSGlassEffectView`，主要操作按钮使用 glass 样式；更早系统保持原有外观（最低支持 macOS 15）。macOS 上 Liquid Glass 是 AppKit 能力，SwiftUI 仅提供 glass 按钮样式。
+- 在 macOS 26 及以上按 Liquid Glass 呈现：自绘的快捷键录制控件改用 `NSGlassEffectView`，主要操作按钮使用 glass 样式；更早系统保持原有外观（最低支持 macOS 15）。SwiftUI 的 `.glassEffect()`、`GlassEffectContainer` 与 AppKit 的玻璃视图均支持 macOS 26+；快捷键控件复用现有 AppKit 实现，并响应降低透明度与增强对比度设置。
 - 明确区分两条路径：**系统级切换**执行 `xcode-select --switch`，需要管理员授权并影响全机的开发者目录；**不改系统设置**的方式（打开注入 `DEVELOPER_DIR` 的终端、一键复制 `export` 命令、zsh 项目 Hook、用指定 Xcode 直接打开工程）不需要授权，只影响当前会话或当前项目。详情页与设置页都会说明这一点。
 - 配置导入导出，保存搜索目录、收藏、别名、项目绑定、快捷键组合、快捷键开关和切换历史；每次保存前自动备份并可一键恢复，历史备份最多保留 10 份且内容未变化时不重复归档；保存失败会在界面上提示。
 - 自动发现 Xcode 的方式是监听 `/Applications`、`~/Applications` 与自定义搜索目录的变化，并在打开菜单或窗口时按需刷新，不再定时全量扫描。

@@ -9,11 +9,11 @@ final class AppearanceDecisionsTests: XCTestCase {
         XCTAssertEqual(AppearanceDecisions.prominentButtonStyle(glassAvailable: true), .glass)
     }
 
-    func testInstallsGlassOnlyOnceAndOnlyWhereAvailable() {
-        XCTAssertTrue(AppearanceDecisions.shouldInstallGlass(glassAvailable: true, alreadyInstalled: false))
-        XCTAssertFalse(AppearanceDecisions.shouldInstallGlass(glassAvailable: true, alreadyInstalled: true))
-        XCTAssertFalse(AppearanceDecisions.shouldInstallGlass(glassAvailable: false, alreadyInstalled: false))
-        XCTAssertFalse(AppearanceDecisions.shouldInstallGlass(glassAvailable: false, alreadyInstalled: true))
+    func testReducedTransparencyTakesPrecedenceOverGlassAvailability() {
+        XCTAssertEqual(AppearanceDecisions.recorderSurface(glassAvailable: true, reduceTransparency: false), .glass)
+        XCTAssertEqual(AppearanceDecisions.recorderSurface(glassAvailable: false, reduceTransparency: false), .material)
+        XCTAssertEqual(AppearanceDecisions.recorderSurface(glassAvailable: true, reduceTransparency: true), .solid)
+        XCTAssertEqual(AppearanceDecisions.recorderSurface(glassAvailable: false, reduceTransparency: true), .solid)
     }
 
     func testShortcutTitleStaysReadableOnBothPaths() {
@@ -37,7 +37,7 @@ final class AppearanceDecisionsTests: XCTestCase {
         )
         XCTAssertEqual(
             AppearanceDecisions.shortcutTitleColor(isRecording: true, usesGlass: false, isEnabled: false),
-            .white
+            .disabled
         )
     }
 }

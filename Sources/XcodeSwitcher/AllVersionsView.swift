@@ -86,7 +86,7 @@ struct AllVersionsView: View {
 
     private var controls: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 10) {
+            AdaptiveActionRow {
                 TextField("搜索版本号或构建号", text: $query.search)
                     .textFieldStyle(.roundedBorder)
                     .frame(maxWidth: 240)
@@ -129,10 +129,9 @@ struct AllVersionsView: View {
                 .fixedSize()
                 .accessibilityIdentifier("all-versions-architecture-picker")
 
-                Spacer()
             }
 
-            HStack(spacing: 10) {
+            AdaptiveActionRow {
                 Picker("排序", selection: $query.sort) {
                     ForEach(XcodeReleaseQuery.Sort.allCases) { sort in
                         Text(sort.title).tag(sort)
@@ -153,8 +152,6 @@ struct AllVersionsView: View {
 
                 Toggle("隐藏本机无法运行的版本", isOn: $query.hidesIncompatible)
                     .accessibilityIdentifier("all-versions-hides-incompatible-toggle")
-
-                Spacer()
 
                 if case .loaded = model.releaseCatalogState {
                     Text("共 \(releases.count) / \(model.allReleases.count) 个版本")

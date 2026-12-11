@@ -22,15 +22,16 @@ struct AboutView: View {
         VStack(spacing: 0) {
             Image(nsImage: NSApp.applicationIconImage)
                 .resizable()
-                .frame(width: 52, height: 52)
-                .padding(.top, 22)
+                .frame(width: 68, height: 68)
 
             Text("Xcode Switcher")
-                .font(.system(size: 14, weight: .semibold))
+                .font(.title3.weight(.semibold))
                 .padding(.top, 12)
 
             Text("版本 \(version)")
-                .font(.system(size: 11))
+                .font(.caption)
+                .monospacedDigit()
+                .textSelection(.enabled)
                 .padding(.top, 6)
 
             Link(destination: repositoryURL) {
@@ -50,6 +51,8 @@ struct AboutView: View {
             .accessibilityIdentifier("about-github-button")
             .padding(.top, 15)
         }
-        .frame(width: 284, height: 205, alignment: .top)
+        .padding(24)
+        .frame(width: 320)
+        .fixedSize(horizontal: false, vertical: true)
     }
 }
