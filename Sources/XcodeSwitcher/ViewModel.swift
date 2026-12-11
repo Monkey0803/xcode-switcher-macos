@@ -132,6 +132,9 @@ final class XcodeViewModel: ObservableObject, StatusReporting, ConfigurationOwni
         installs.didRemoveInstallation = { [weak self] id in
             self?.cleanup.forgetInstallationSize(id: id)
         }
+        installs.runtimeInstallationsDidChange = { [weak self] installation in
+            self?.cleanup.loadRuntimeSizes(for: installation, force: true)
+        }
         // After a refresh or a selection, every other store reloads for that
         // installation. This is the one place that knows about all of them.
         installs.reloadSelected = { [weak self] installation in
@@ -224,7 +227,7 @@ final class XcodeViewModel: ObservableObject, StatusReporting, ConfigurationOwni
     var detailsByID: [String: XcodeDetails] { installs.detailsByID }
     var runtimesByID: [String: [SimulatorRuntime]] { installs.runtimesByID }
     var devicesByID: [String: [SimulatorDevice]] { installs.devicesByID }
-    var runtimeDownload: RuntimeDownloadState { installs.runtimeDownload }
+    var runtimeOperation: RuntimeOperationState { installs.runtimeOperation }
     var xcodeIcon: NSImage? { installs.xcodeIcon }
     var isAnyXcodeRunning: Bool { installs.isAnyXcodeRunning }
     var selectedInstallation: XcodeInstallation? { installs.selectedInstallation }
@@ -294,6 +297,17 @@ final class XcodeViewModel: ObservableObject, StatusReporting, ConfigurationOwni
     }
     func downloadRuntime(platform: SimulatorPlatform = .iOS) { installs.downloadRuntime(platform: platform) }
     func cancelRuntimeDownload() { installs.cancelRuntimeDownload() }
+    func cancelRuntimeOperation() { installs.cancelRuntimeOperation() }
+    func exportRuntime(
+        _ runtime: SimulatorRuntime,
+        format: RuntimeExportFormat,
+        installation: XcodeInstallation
+    ) {
+        installs.exportRuntime(runtime, format: format, installation: installation)
+    }
+    func importRuntime(for installation: XcodeInstallation) {
+        installs.importRuntime(for: installation)
+    }
     func simulatorDevices(for installation: XcodeInstallation) -> [SimulatorDevice] {
         installs.simulatorDevices(for: installation)
     }

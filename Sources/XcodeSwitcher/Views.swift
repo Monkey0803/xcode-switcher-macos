@@ -516,7 +516,7 @@ struct XcodeDetailView: View {
             VersionInfoSectionView(installation: installation)
 
         case .simulators:
-            RuntimeSectionView(installation: installation, download: model.runtimeDownload)
+            RuntimeSectionView(installation: installation, operation: model.runtimeOperation)
 
         case .cleanup:
             VStack(alignment: .leading, spacing: 20) {
@@ -1343,13 +1343,13 @@ private struct RuntimeReclaimView: View {
     }
 }
 
-/// Observes only the download state, which changes on every line of
+/// Observes only the Runtime operation state, which changes on every line of
 /// `xcodebuild` output. Keeping it out of `XcodeDetailView` means a running
-/// download no longer invalidates the whole detail pane on each chunk.
+/// transfer no longer invalidates the whole detail pane on each chunk.
 struct RuntimeSectionView: View {
     @EnvironmentObject private var model: XcodeViewModel
     let installation: XcodeInstallation
-    @ObservedObject var download: RuntimeDownloadState
+    @ObservedObject var operation: RuntimeOperationState
     /// Which platform the download button acts on. iOS is the common case and stays the
     /// default; the other three are one `-downloadPlatform` call each, so they share the
     /// same button rather than growing one button per platform.
@@ -1377,8 +1377,25 @@ struct RuntimeSectionView: View {
                         .foregroundStyle(runtime.isAvailable ? .green : .orange)
                     Text(runtime.name)
                     Text(runtime.version).foregroundStyle(.secondary)
+                    if !runtime.build.isEmpty {
+                        Text(runtime.build).font(.caption).foregroundStyle(.secondary)
+                    }
                     Spacer()
                     Text(runtime.isAvailable ? "可用" : "不可用").font(.caption).foregroundStyle(.secondary)
+                    Menu {
+                        Button("导出原生 Bundle…") {
+                            model.exportRuntime(runtime, format: .nativeBundle, installation: installation)
+                        }
+                        Button("导出 ZIP…") {
+                            model.exportRuntime(runtime, format: .zip, installation: installation)
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                    }
+                    .menuStyle(.borderlessButton)
+                    .fixedSize()
+                    .help("导出可在另一台 Mac 导入的 Runtime 安装包")
+                    .disabled(operation.isBusy || !runtime.isAvailable || runtime.platform == nil)
                 }
             }
         } else if model.isLoadingDetails(for: installation) {
@@ -1396,20 +1413,23 @@ struct RuntimeSectionView: View {
             .labelsHidden()
             .fixedSize(horizontal: false, vertical: true)
             .help("选择要下载的 Simulator Runtime 平台")
-            .disabled(download.isDownloading)
+            .disabled(operation.isBusy)
             Button(isPlatformInstalled ? String(localized: "Runtime 已安装") : String(localized: "下载 \(platform.displayName) Runtime")) {
                 model.downloadRuntime(platform: platform)
             }
             .accessibilityIdentifier("download-runtime-button-\(installation.id)")
-            .disabled(download.isDownloading || isPlatformInstalled)
-            if download.isDownloading {
-                Button("取消") { model.cancelRuntimeDownload() }
+            .disabled(operation.isBusy || isPlatformInstalled)
+            Button("导入 Runtime…") { model.importRuntime(for: installation) }
+                .disabled(operation.isBusy)
+                .accessibilityIdentifier("import-runtime-button-\(installation.id)")
+            if operation.isBusy {
+                Button("取消") { model.cancelRuntimeOperation() }
             }
             Button("打开 Xcode Settings") { model.openXcodeSettings(for: installation) }
-            if download.isDownloading { ProgressView().controlSize(.small) }
+            if operation.isBusy { ProgressView().controlSize(.small) }
         }
-        if !download.progress.isEmpty {
-            Text(download.progress)
+        if !operation.progress.isEmpty {
+            Text(operation.progress)
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .lineLimit(3)

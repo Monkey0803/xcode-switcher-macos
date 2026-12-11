@@ -368,6 +368,16 @@
         }
       }
     },
+    "Runtime 安装包的元数据无效。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The runtime package metadata is invalid."
+          }
+        }
+      }
+    },
     "Runtime 已安装": {
       "localizations": {
         "en": {
@@ -378,12 +388,32 @@
         }
       }
     },
+    "Runtime 已导出。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Runtime exported."
+          }
+        }
+      }
+    },
     "Runtime 平台": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Runtime platform"
+          }
+        }
+      }
+    },
+    "Runtime 操作失败：%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Runtime operation failed: %@"
           }
         }
       }
@@ -420,6 +450,16 @@
       }
     },
     "Simulator Runtime": {},
+    "Simulator Runtime 导入完成。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Simulator runtime imported."
+          }
+        }
+      }
+    },
     "Simulator 操作失败：%@": {
       "localizations": {
         "en": {
@@ -640,6 +680,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Xcode.app or Contents/Developer does not exist."
+          }
+        }
+      }
+    },
+    "ZIP 中包含不安全的路径或符号链接，已停止导入。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The ZIP contains an unsafe path or symbolic link. Import stopped."
           }
         }
       }
@@ -1279,6 +1329,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Create"
+          }
+        }
+      }
+    },
+    "创建 ZIP 时会同时保留 Runtime 安装包和压缩文件，请确保目标磁盘至少有两个 Runtime 大小的可用空间。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Creating a ZIP temporarily keeps both the runtime package and archive. Make sure the destination has at least twice the runtime size available."
           }
         }
       }
@@ -2023,12 +2083,32 @@
         }
       }
     },
+    "导入 Runtime…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import Runtime…"
+          }
+        }
+      }
+    },
     "导入失败：%@": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Import failed: %@"
+          }
+        }
+      }
+    },
+    "导入完成": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import complete"
           }
         }
       }
@@ -2043,12 +2123,52 @@
         }
       }
     },
+    "导出 ZIP…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export ZIP…"
+          }
+        }
+      }
+    },
+    "导出原生 Bundle…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export Native Bundle…"
+          }
+        }
+      }
+    },
+    "导出可在另一台 Mac 导入的 Runtime 安装包": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export a runtime package that can be imported on another Mac"
+          }
+        }
+      }
+    },
     "导出失败：%@": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Export failed: %@"
+          }
+        }
+      }
+    },
+    "导出完成，但没有找到生成的 Runtime 安装包。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The export completed, but no runtime package was found."
           }
         }
       }
@@ -2069,6 +2189,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Export Report…"
+          }
+        }
+      }
+    },
+    "导出的 Runtime 与所选版本不一致：期望 %@，实际为 %@。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The exported runtime does not match the selected version: expected %1$@, got %2$@."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "new",
+            "value": "导出的 Runtime 与所选版本不一致：期望 %1$@，实际为 %2$@。"
           }
         }
       }
@@ -2269,6 +2405,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ Simulator Runtime download canceled."
+          }
+        }
+      }
+    },
+    "已取消 Runtime 操作。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Runtime operation canceled."
           }
         }
       }
@@ -3597,6 +3743,16 @@
         }
       }
     },
+    "无法创建导出目录：%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not create the export directory: %@"
+          }
+        }
+      }
+    },
     "无法创建系统自动化脚本": {
       "localizations": {
         "en": {
@@ -3743,6 +3899,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Could not determine which Xcode the project uses."
+          }
+        }
+      }
+    },
+    "无法识别这个 Runtime 的平台，不能导出。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This runtime's platform could not be identified, so it cannot be exported."
           }
         }
       }
@@ -4403,6 +4569,16 @@
         }
       }
     },
+    "正在准备导入…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparing to import…"
+          }
+        }
+      }
+    },
     "正在创建 Simulator %@…": {
       "localizations": {
         "en": {
@@ -4463,12 +4639,68 @@
         }
       }
     },
+    "正在安装 Runtime…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installing runtime…"
+          }
+        }
+      }
+    },
+    "正在导入 Simulator Runtime…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importing Simulator runtime…"
+          }
+        }
+      }
+    },
+    "正在导出 %@（%@）…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exporting %1$@ (%2$@)…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "new",
+            "value": "正在导出 %1$@（%2$@）…"
+          }
+        }
+      }
+    },
+    "正在导出 Simulator Runtime…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exporting Simulator runtime…"
+          }
+        }
+      }
+    },
     "正在录制": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Recording"
+          }
+        }
+      }
+    },
+    "正在打包 ZIP…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Creating ZIP…"
           }
         }
       }
@@ -4593,12 +4825,32 @@
         }
       }
     },
+    "正在解压 Runtime…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extracting runtime…"
+          }
+        }
+      }
+    },
     "正在请求管理员授权…": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Requesting administrator authorization…"
+          }
+        }
+      }
+    },
+    "正在请求管理员授权以安装 Runtime…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Requesting administrator authorization to install the runtime…"
           }
         }
       }
@@ -5235,6 +5487,16 @@
         }
       }
     },
+    "目录中包含多个 Runtime 安装包，无法确定要使用哪一个。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The folder contains multiple runtime packages, so the app cannot determine which one to use."
+          }
+        }
+      }
+    },
     "目录包含多个 Xcode 项目，请显式指定项目路径：%@": {
       "localizations": {
         "en": {
@@ -5855,6 +6117,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Press a shortcut…"
+          }
+        }
+      }
+    },
+    "请选择 .dmg、.exportedBundle 或本应用导出的 .zip 文件。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a .dmg, .exportedBundle, or .zip exported by this app."
           }
         }
       }

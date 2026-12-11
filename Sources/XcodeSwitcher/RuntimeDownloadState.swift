@@ -1,16 +1,31 @@
 import Combine
 import Foundation
 
-/// Runtime download progress changes on every line of `xcodebuild` output, so it
+enum RuntimeOperationKind: Sendable {
+    case download
+    case export
+    case archive
+    case extract
+    case importRuntime
+}
+
+/// Runtime operation progress changes on every line of `xcodebuild` output, so it
 /// lives in its own observable object instead of republishing the whole view
 /// model and invalidating every view that reads it.
 @MainActor
-final class RuntimeDownloadState: ObservableObject {
-    @Published private(set) var isDownloading = false
+final class RuntimeOperationState: ObservableObject {
+    @Published private(set) var operation: RuntimeOperationKind?
     @Published private(set) var progress = ""
 
-    func begin(_ message: String) {
-        isDownloading = true
+    var isBusy: Bool { operation != nil }
+
+    func begin(_ operation: RuntimeOperationKind, message: String) {
+        self.operation = operation
+        progress = message
+    }
+
+    func change(to operation: RuntimeOperationKind, message: String) {
+        self.operation = operation
         progress = message
     }
 
@@ -19,7 +34,7 @@ final class RuntimeDownloadState: ObservableObject {
     }
 
     func finish(_ message: String) {
-        isDownloading = false
+        operation = nil
         progress = message
     }
 }

@@ -205,19 +205,39 @@ public struct SimulatorRuntime: Identifiable, Sendable {
     public let id: String
     public let name: String
     public let version: String
+    public let build: String
+    public let platform: SimulatorPlatform?
+    public let supportedArchitectures: [String]
     public let isAvailable: Bool
     /// The device types this runtime can host, as `simctl` reports them. Empty when the
     /// runtime does not say, which the creation form reads as "no restriction" rather
     /// than as "nothing fits".
     public let supportedDeviceTypes: [String]
 
-    public init(id: String, name: String, version: String, isAvailable: Bool, supportedDeviceTypes: [String] = []) {
+    public init(
+        id: String,
+        name: String,
+        version: String,
+        build: String = "",
+        platform: SimulatorPlatform? = nil,
+        supportedArchitectures: [String] = [],
+        isAvailable: Bool,
+        supportedDeviceTypes: [String] = []
+    ) {
         self.id = id
         self.name = name
         self.version = version
+        self.build = build
+        self.platform = platform
+        self.supportedArchitectures = supportedArchitectures
         self.isAvailable = isAvailable
         self.supportedDeviceTypes = supportedDeviceTypes
     }
+}
+
+public enum RuntimeExportFormat: Sendable {
+    case nativeBundle
+    case zip
 }
 
 /// One simulator device type `simctl` can create, e.g. "iPhone 17 Pro".

@@ -385,6 +385,9 @@ public enum XcodeTooling {
                 id: identifier,
                 name: name,
                 version: version,
+                build: runtime["buildversion"] as? String ?? "",
+                platform: (runtime["platform"] as? String).flatMap(SimulatorPlatform.init(rawValue:)),
+                supportedArchitectures: runtime["supportedArchitectures"] as? [String] ?? [],
                 isAvailable: available,
                 supportedDeviceTypes: runtime["supportedDeviceTypes"] as? [String] ?? []
             )
@@ -648,13 +651,329 @@ public enum XcodeTooling {
         installation: XcodeInstallation,
         progress: (@Sendable (String) -> Void)? = nil
     ) -> ProcessResult {
-        ProcessRunner.run(
+        return ProcessRunner.run(
             executable: "/usr/bin/xcodebuild",
             arguments: ["-downloadPlatform", platform.rawValue],
             environment: ["DEVELOPER_DIR": installation.developerURL.path],
             timeout: 7_200,
             progress: progress
         )
+    }
+
+    public struct ExportedRuntimeMetadata: Equatable, Sendable {
+        public let version: String
+        public let build: String
+        public let architectures: [String]
+    }
+
+    public enum RuntimeTransferError: LocalizedError {
+        case unsupportedPlatform
+        case missingExportedPackage
+        case multipleExportedPackages
+        case invalidExportedMetadata
+        case exportedRuntimeMismatch(expected: String, actual: String)
+        case unsupportedImportPackage
+        case unsafeArchive
+
+        public var errorDescription: String? {
+            switch self {
+            case .unsupportedPlatform:
+                String(localized: "无法识别这个 Runtime 的平台，不能导出。")
+            case .missingExportedPackage:
+                String(localized: "导出完成，但没有找到生成的 Runtime 安装包。")
+            case .multipleExportedPackages:
+                String(localized: "目录中包含多个 Runtime 安装包，无法确定要使用哪一个。")
+            case .invalidExportedMetadata:
+                String(localized: "Runtime 安装包的元数据无效。")
+            case let .exportedRuntimeMismatch(expected, actual):
+                String(localized: "导出的 Runtime 与所选版本不一致：期望 \(expected)，实际为 \(actual)。")
+            case .unsupportedImportPackage:
+                String(localized: "请选择 .dmg、.exportedBundle 或本应用导出的 .zip 文件。")
+            case .unsafeArchive:
+                String(localized: "ZIP 中包含不安全的路径或符号链接，已停止导入。")
+            }
+        }
+    }
+
+    public static func runtimeExportArguments(runtime: SimulatorRuntime, destination: URL) -> [String] {
+        guard let platform = runtime.platform else { return [] }
+        return [
+            "-downloadPlatform", platform.rawValue,
+            "-exportPath", destination.path,
+            "-buildVersion", runtime.version
+        ]
+    }
+
+    public static func runtimeImportArguments(packageURL: URL) -> [String] {
+        ["-importPlatform", packageURL.path]
+    }
+
+    public static func exportRuntime(
+        _ runtime: SimulatorRuntime,
+        installation: XcodeInstallation,
+        destination: URL,
+        progress: (@Sendable (String) -> Void)? = nil
+    ) -> ProcessResult {
+        let arguments = runtimeExportArguments(runtime: runtime, destination: destination)
+        guard !arguments.isEmpty else {
+            return ProcessResult(
+                status: -1,
+                stdout: "",
+                stderr: RuntimeTransferError.unsupportedPlatform.localizedDescription
+            )
+        }
+        return ProcessRunner.run(
+            executable: "/usr/bin/xcodebuild",
+            arguments: arguments,
+            environment: ["DEVELOPER_DIR": installation.developerURL.path],
+            timeout: 7_200,
+            progress: progress
+        )
+    }
+
+    public static func importRuntime(
+        packageURL: URL,
+        installation: XcodeInstallation,
+        requiresAdministratorPrivileges: Bool = false,
+        progress: (@Sendable (String) -> Void)? = nil
+    ) -> ProcessResult {
+        if requiresAdministratorPrivileges {
+            return ProcessRunner.run(
+                executable: "/usr/bin/osascript",
+                arguments: ["-e", runtimeAdministratorImportScript(
+                    packageURL: packageURL,
+                    installation: installation
+                )],
+                timeout: 7_200,
+                progress: progress
+            )
+        }
+        return ProcessRunner.run(
+            executable: "/usr/bin/xcodebuild",
+            arguments: runtimeImportArguments(packageURL: packageURL),
+            environment: ["DEVELOPER_DIR": installation.developerURL.path],
+            timeout: 7_200,
+            progress: progress
+        )
+    }
+
+    public static func runtimeAdministratorImportScript(
+        packageURL: URL,
+        installation: XcodeInstallation
+    ) -> String {
+        let command = runtimeAdministratorImportCommand(
+            packageURL: packageURL,
+            installation: installation
+        )
+        return "do shell script \(XcodeActivator.appleScriptQuote(command)) with administrator privileges"
+    }
+
+    public static func runtimeAdministratorImportCommand(
+        packageURL: URL,
+        installation: XcodeInstallation
+    ) -> String {
+        [
+            "/usr/bin/env",
+            "DEVELOPER_DIR=\(installation.developerURL.path)",
+            "/usr/bin/xcodebuild",
+            "-importPlatform",
+            packageURL.path
+        ].map(EnvironmentDoctor.shellQuoted).joined(separator: " ")
+    }
+
+    /// Prepare the complete output before publishing it. Staging and destination
+    /// must share a volume: renamex_np atomically exchanges even nonempty bundles,
+    /// and leaves the existing destination untouched if publication fails.
+    public static func finalizeRuntimeExport(
+        packageURL: URL,
+        destination: URL,
+        format: RuntimeExportFormat,
+        replaceExisting: Bool,
+        progress: (@Sendable (String) -> Void)? = nil,
+        archive: (@Sendable (URL, URL) -> ProcessResult)? = nil
+    ) throws -> ProcessResult {
+        func cancelledResult() -> ProcessResult {
+            ProcessResult(status: -1, stdout: "", stderr: "", cancelled: true)
+        }
+        guard !Task.isCancelled else { return cancelledResult() }
+        var temporaryArchive: URL?
+        defer {
+            if let temporaryArchive { try? FileManager.default.removeItem(at: temporaryArchive) }
+        }
+        let preparedURL: URL
+        switch format {
+        case .nativeBundle:
+            preparedURL = packageURL
+        case .zip:
+            preparedURL = packageURL.deletingLastPathComponent()
+                .appendingPathComponent("\(UUID().uuidString).zip")
+            temporaryArchive = preparedURL
+            let result = archive?(packageURL, preparedURL) ?? archiveRuntime(
+                packageURL: packageURL, destination: preparedURL, progress: progress
+            )
+            guard result.succeeded else { return result }
+        }
+        guard !Task.isCancelled else { return cancelledResult() }
+        let exists = FileManager.default.fileExists(atPath: destination.path)
+        guard !exists || replaceExisting else { throw CocoaError(.fileWriteFileExists) }
+        // EXCL prevents replacing a destination that appeared after the check.
+        // SWAP preserves the original until the new output has taken its place.
+        let flags = UInt32(exists ? RENAME_SWAP : RENAME_EXCL)
+        guard renamex_np(preparedURL.path, destination.path, flags) == 0 else {
+            throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
+        }
+        if exists { try? FileManager.default.removeItem(at: preparedURL) }
+        return ProcessResult(status: 0, stdout: "", stderr: "")
+    }
+
+    /// The native export is an ordinary directory on some Macs, not a registered
+    /// file package. Validate its contents rather than relying on its UTType.
+    public static func validateRuntimeImportPackage(at packageURL: URL) throws {
+        let values = try packageURL.resourceValues(forKeys: [.isDirectoryKey, .isRegularFileKey])
+        switch packageURL.pathExtension.lowercased() {
+        case "exportedbundle":
+            guard values.isDirectory == true else { throw RuntimeTransferError.unsupportedImportPackage }
+            _ = try exportedRuntimeMetadata(at: packageURL)
+        case "zip", "dmg":
+            guard values.isRegularFile == true else { throw RuntimeTransferError.unsupportedImportPackage }
+        default:
+            throw RuntimeTransferError.unsupportedImportPackage
+        }
+    }
+
+    public static func archiveRuntime(
+        packageURL: URL,
+        destination: URL,
+        progress: (@Sendable (String) -> Void)? = nil
+    ) -> ProcessResult {
+        ProcessRunner.run(
+            executable: "/usr/bin/ditto",
+            arguments: ["-c", "-k", "--sequesterRsrc", "--keepParent", packageURL.path, destination.path],
+            timeout: 7_200,
+            progress: progress
+        )
+    }
+
+    public static func extractRuntimeArchive(
+        archiveURL: URL,
+        destination: URL,
+        progress: (@Sendable (String) -> Void)? = nil
+    ) -> ProcessResult {
+        ProcessRunner.run(
+            executable: "/usr/bin/ditto",
+            arguments: ["-x", "-k", archiveURL.path, destination.path],
+            timeout: 7_200,
+            progress: progress
+        )
+    }
+
+    public static func validateZipArchiveEntries(at archiveURL: URL) throws {
+        let listing = ProcessRunner.run(
+            executable: "/usr/bin/unzip",
+            arguments: ["-Z1", archiveURL.path],
+            timeout: 60
+        )
+        guard listing.succeeded else {
+            throw RuntimeTransferError.unsupportedImportPackage
+        }
+        guard zipEntryPathsAreSafe(listing.stdout) else {
+            throw RuntimeTransferError.unsafeArchive
+        }
+        let attributes = ProcessRunner.run(
+            executable: "/usr/bin/zipinfo",
+            arguments: ["-l", archiveURL.path],
+            timeout: 60
+        )
+        guard attributes.succeeded else {
+            throw RuntimeTransferError.unsupportedImportPackage
+        }
+        guard zipEntryTypesAreSafe(attributes.stdout) else {
+            throw RuntimeTransferError.unsafeArchive
+        }
+    }
+
+    public static func zipEntryPathsAreSafe(_ listing: String) -> Bool {
+        for rawEntry in listing.split(whereSeparator: \.isNewline) {
+            let entry = rawEntry.replacingOccurrences(of: "\\", with: "/")
+            let components = entry.split(separator: "/", omittingEmptySubsequences: false)
+            if entry.hasPrefix("/") || components.contains("..") {
+                return false
+            }
+        }
+        return true
+    }
+
+    public static func zipEntryTypesAreSafe(_ listing: String) -> Bool {
+        !listing.split(whereSeparator: \.isNewline).contains { $0.first == "l" }
+    }
+
+    public static func exportedRuntimeMetadata(at packageURL: URL) throws -> ExportedRuntimeMetadata {
+        let metadataURL = packageURL.appendingPathComponent("ExportedMetadata.plist")
+        guard let data = try? Data(contentsOf: metadataURL),
+              let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
+              let properties = plist["MobileAssetProperties"] as? [String: Any],
+              let version = properties["SimulatorVersion"] as? String,
+              let build = properties["Build"] as? String else {
+            throw RuntimeTransferError.invalidExportedMetadata
+        }
+        return ExportedRuntimeMetadata(
+            version: version,
+            build: build,
+            architectures: properties["Architectures"] as? [String] ?? []
+        )
+    }
+
+    public static func validateExportedRuntime(at packageURL: URL, matches runtime: SimulatorRuntime) throws {
+        guard packageURL.pathExtension.localizedCaseInsensitiveCompare("exportedBundle") == .orderedSame else {
+            return
+        }
+        let metadata = try exportedRuntimeMetadata(at: packageURL)
+        let expected = [runtime.version, runtime.build].filter { !$0.isEmpty }.joined(separator: " (") + (runtime.build.isEmpty ? "" : ")")
+        let actual = "\(metadata.version) (\(metadata.build))"
+        guard metadata.version == runtime.version,
+              runtime.build.isEmpty || metadata.build == runtime.build else {
+            throw RuntimeTransferError.exportedRuntimeMismatch(expected: expected, actual: actual)
+        }
+    }
+
+    public static func runtimePackages(in directory: URL) throws -> [URL] {
+        guard let enumerator = FileManager.default.enumerator(
+            at: directory,
+            includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey],
+            options: [.skipsHiddenFiles]
+        ) else { return [] }
+        var packages: [URL] = []
+        for case let url as URL in enumerator {
+            let ext = url.pathExtension.lowercased()
+            if ext == "exportedbundle" || ext == "dmg" {
+                packages.append(url)
+                if ext == "exportedbundle" { enumerator.skipDescendants() }
+            }
+        }
+        return packages
+    }
+
+    public static func singleRuntimePackage(in directory: URL) throws -> URL {
+        let packages = try runtimePackages(in: directory)
+        guard !packages.isEmpty else { throw RuntimeTransferError.missingExportedPackage }
+        guard packages.count == 1 else { throw RuntimeTransferError.multipleExportedPackages }
+        return packages[0]
+    }
+
+    public static func validateExtractedArchive(at directory: URL) throws -> URL {
+        let root = directory.standardizedFileURL.path + "/"
+        guard let enumerator = FileManager.default.enumerator(
+            at: directory,
+            includingPropertiesForKeys: [.isSymbolicLinkKey],
+            options: []
+        ) else { throw RuntimeTransferError.missingExportedPackage }
+        for case let url as URL in enumerator {
+            let values = try url.resourceValues(forKeys: [.isSymbolicLinkKey])
+            if values.isSymbolicLink == true || !url.standardizedFileURL.path.hasPrefix(root) {
+                throw RuntimeTransferError.unsafeArchive
+            }
+        }
+        return try singleRuntimePackage(in: directory)
     }
 }
 

@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import Foundation
+import UniformTypeIdentifiers
 import XcodeSwitcherKit
 
 /// The installed Xcodes and everything done to one of them.
@@ -31,7 +32,7 @@ final class InstallationStore: ObservableObject {
 
     /// Deliberately not `@Published`: only the runtime section observes it, so the
     /// download progress does not republish the whole view model.
-    let runtimeDownload = RuntimeDownloadState()
+    let runtimeOperation = RuntimeOperationState()
 
     /// Set by `XcodeViewModel` at construction.
     weak var status: (any StatusReporting)?
@@ -39,6 +40,7 @@ final class InstallationStore: ObservableObject {
     var didRefresh: () -> Void = {}
     var reloadSelected: (XcodeInstallation?) -> Void = { _ in }
     var searchPathsDidChange: () -> Void = {}
+    var runtimeInstallationsDidChange: (XcodeInstallation) -> Void = { _ in }
     /// Told the id of a bundle that is no longer on disk, so the stores holding a
     /// measurement or a cached size for it can drop theirs too.
     var didRemoveInstallation: (String) -> Void = { _ in }
@@ -55,7 +57,7 @@ final class InstallationStore: ObservableObject {
     private var refreshTask: Task<Void, Never>?
     private var usesUITestFixture = false
     private var detailTasks: [String: Task<Void, Never>] = [:]
-    private var runtimeDownloadTask: Task<Void, Never>?
+    private var runtimeOperationTask: Task<Void, Never>?
     /// `NSWorkspace.icon(forFile:)` goes through LaunchServices, so the result is
     /// cached instead of being re-fetched on every row render.
     private var iconCache: [String: NSImage] = [:]
@@ -68,7 +70,7 @@ final class InstallationStore: ObservableObject {
     deinit {
         refreshTask?.cancel()
         detailTasks.values.forEach { $0.cancel() }
-        runtimeDownloadTask?.cancel()
+        runtimeOperationTask?.cancel()
     }
 
 
@@ -595,23 +597,23 @@ final class InstallationStore: ObservableObject {
     }
 
     func downloadRuntime(platform: SimulatorPlatform = .iOS) {
-        guard let installation = selectedInstallation, !runtimeDownload.isDownloading else { return }
+        guard let installation = selectedInstallation, !runtimeOperation.isBusy else { return }
         if hasAvailableRuntime(for: installation, platform: platform) {
             status?.statusMessage = String(localized: "当前 Xcode 已有可用的 \(platform.displayName) Simulator Runtime。")
             status?.isError = false
             return
         }
-        runtimeDownload.begin(String(localized: "正在准备下载…"))
+        runtimeOperation.begin(.download, message: String(localized: "正在准备下载…"))
         status?.statusMessage = String(localized: "正在下载 \(platform.displayName) Simulator Runtime…")
         AppLog.logger(.runtime).info(
             "\(platform.rawValue, privacy: .public) runtime download requested for \(installation.id, privacy: .public)"
         )
-        runtimeDownloadTask = Task.detached(priority: .utility) { [weak self] in
+        runtimeOperationTask = Task.detached(priority: .utility) { [weak self] in
             guard let self else { return }
             let result = XcodeTooling.downloadRuntime(for: platform, installation: installation) { output in
                 let message = output.trimmingCharacters(in: .whitespacesAndNewlines)
                 guard !message.isEmpty else { return }
-                Task { @MainActor in self.runtimeDownload.update(message) }
+                Task { @MainActor in self.runtimeOperation.update(message) }
             }
             let runtimes = result.succeeded ? XcodeTooling.simulatorRuntimes(for: installation) : nil
             await self.completeRuntimeDownload(result: result, runtimes: runtimes, installationID: installation.id, platform: platform)
@@ -619,8 +621,194 @@ final class InstallationStore: ObservableObject {
     }
 
     func cancelRuntimeDownload() {
-        runtimeDownload.update(String(localized: "正在取消…"))
-        runtimeDownloadTask?.cancel()
+        cancelRuntimeOperation()
+    }
+
+    func cancelRuntimeOperation() {
+        guard runtimeOperation.isBusy else { return }
+        runtimeOperation.update(String(localized: "正在取消…"))
+        runtimeOperationTask?.cancel()
+    }
+
+    func exportRuntime(
+        _ runtime: SimulatorRuntime,
+        format: RuntimeExportFormat,
+        installation: XcodeInstallation
+    ) {
+        guard !runtimeOperation.isBusy else { return }
+        guard runtime.isAvailable, runtime.platform != nil else {
+            status?.isError = true
+            status?.statusMessage = XcodeTooling.RuntimeTransferError.unsupportedPlatform.localizedDescription
+            return
+        }
+
+        let baseName = [runtime.platform?.displayName, runtime.version, runtime.build]
+            .compactMap { $0 }
+            .filter { !$0.isEmpty }
+            .joined(separator: "-")
+        let panel = NSSavePanel()
+        panel.canCreateDirectories = true
+        switch format {
+        case .nativeBundle:
+            panel.allowedContentTypes = [UTType(filenameExtension: "exportedBundle") ?? .bundle]
+            panel.nameFieldStringValue = "\(baseName).exportedBundle"
+        case .zip:
+            panel.allowedContentTypes = [.zip]
+            panel.nameFieldStringValue = "\(baseName).zip"
+            panel.message = String(localized: "创建 ZIP 时会同时保留 Runtime 安装包和压缩文件，请确保目标磁盘至少有两个 Runtime 大小的可用空间。")
+        }
+        guard panel.runModal() == .OK, let requestedDestination = panel.url else { return }
+
+        let staging = requestedDestination.deletingLastPathComponent()
+            .appendingPathComponent(".xcode-switcher-runtime-\(UUID().uuidString)", isDirectory: true)
+        do {
+            try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: false)
+        } catch {
+            status?.isError = true
+            status?.statusMessage = String(localized: "无法创建导出目录：\(error.localizedDescription)")
+            return
+        }
+
+        runtimeOperation.begin(.export, message: String(localized: "正在导出 \(runtime.name)（\(runtime.build)）…"))
+        status?.isError = false
+        status?.statusMessage = String(localized: "正在导出 Simulator Runtime…")
+        runtimeOperationTask = Task.detached(priority: .utility) { [weak self] in
+            guard let self else { return }
+            defer { try? FileManager.default.removeItem(at: staging) }
+            let exportResult = XcodeTooling.exportRuntime(
+                runtime,
+                installation: installation,
+                destination: staging,
+                progress: { output in self.publishRuntimeProgress(output) }
+            )
+            guard exportResult.succeeded else {
+                await self.completeRuntimeTransfer(
+                    result: exportResult,
+                    successMessage: "",
+                    successURL: nil
+                )
+                return
+            }
+            do {
+                let package = try XcodeTooling.singleRuntimePackage(in: staging)
+                try XcodeTooling.validateExportedRuntime(at: package, matches: runtime)
+                let finalURL: URL
+                switch format {
+                case .nativeBundle:
+                    let actualExtension = package.pathExtension
+                    finalURL = requestedDestination.pathExtension.caseInsensitiveCompare(actualExtension) == .orderedSame
+                        ? requestedDestination
+                        : requestedDestination.deletingPathExtension().appendingPathExtension(actualExtension)
+                case .zip:
+                    finalURL = requestedDestination
+                    await self.runtimeOperation.change(to: .archive, message: String(localized: "正在打包 ZIP…"))
+                }
+                let result = try XcodeTooling.finalizeRuntimeExport(
+                    packageURL: package,
+                    destination: finalURL,
+                    format: format,
+                    replaceExisting: finalURL == requestedDestination,
+                    progress: { output in self.publishRuntimeProgress(output) }
+                )
+                await self.completeRuntimeTransfer(
+                    result: result,
+                    successMessage: String(localized: "Runtime 已导出。"),
+                    successURL: finalURL
+                )
+            } catch {
+                await self.completeRuntimeTransfer(error: error)
+            }
+        }
+    }
+
+    static func makeRuntimeImportPanel() -> NSOpenPanel {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.allowedContentTypes = [
+            .zip,
+            UTType(filenameExtension: "dmg") ?? .diskImage,
+            UTType(filenameExtension: "exportedBundle") ?? .bundle,
+            .folder
+        ]
+        return panel
+    }
+
+    func importRuntime(for installation: XcodeInstallation) {
+        guard !runtimeOperation.isBusy else { return }
+        let panel = Self.makeRuntimeImportPanel()
+        guard panel.runModal() == .OK, let sourceURL = panel.url else { return }
+        let ext = sourceURL.pathExtension.lowercased()
+        do {
+            try XcodeTooling.validateRuntimeImportPackage(at: sourceURL)
+        } catch {
+            status?.isError = true
+            status?.statusMessage = error.localizedDescription
+            return
+        }
+
+        runtimeOperation.begin(.importRuntime, message: String(localized: "正在准备导入…"))
+        status?.isError = false
+        status?.statusMessage = String(localized: "正在导入 Simulator Runtime…")
+        runtimeOperationTask = Task.detached(priority: .utility) { [weak self] in
+            guard let self else { return }
+            var temporaryDirectory: URL?
+            defer {
+                if let temporaryDirectory { try? FileManager.default.removeItem(at: temporaryDirectory) }
+            }
+            do {
+                let packageURL: URL
+                if ext == "zip" {
+                    try XcodeTooling.validateZipArchiveEntries(at: sourceURL)
+                    let directory = FileManager.default.temporaryDirectory
+                        .appendingPathComponent("XcodeSwitcherRuntimeImport-\(UUID().uuidString)", isDirectory: true)
+                    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+                    temporaryDirectory = directory
+                    await self.runtimeOperation.change(to: .extract, message: String(localized: "正在解压 Runtime…"))
+                    let extraction = XcodeTooling.extractRuntimeArchive(
+                        archiveURL: sourceURL,
+                        destination: directory,
+                        progress: { output in self.publishRuntimeProgress(output) }
+                    )
+                    guard extraction.succeeded else {
+                        await self.completeRuntimeTransfer(result: extraction, successMessage: "", successURL: nil)
+                        return
+                    }
+                    packageURL = try XcodeTooling.validateExtractedArchive(at: directory)
+                    try XcodeTooling.validateRuntimeImportPackage(at: packageURL)
+                } else {
+                    packageURL = sourceURL
+                }
+
+                let requiresAdministratorPrivileges = packageURL.pathExtension
+                    .localizedCaseInsensitiveCompare("exportedBundle") == .orderedSame
+                let installMessage = requiresAdministratorPrivileges
+                    ? String(localized: "正在请求管理员授权以安装 Runtime…")
+                    : String(localized: "正在安装 Runtime…")
+                await self.runtimeOperation.change(to: .importRuntime, message: installMessage)
+                let result = XcodeTooling.importRuntime(
+                    packageURL: packageURL,
+                    installation: installation,
+                    requiresAdministratorPrivileges: requiresAdministratorPrivileges,
+                    progress: { output in self.publishRuntimeProgress(output) }
+                )
+                guard result.succeeded else {
+                    await self.completeRuntimeTransfer(result: result, successMessage: "", successURL: nil)
+                    return
+                }
+                let runtimes = XcodeTooling.simulatorRuntimes(for: installation)
+                await self.completeRuntimeImport(runtimes: runtimes, installation: installation)
+            } catch {
+                await self.completeRuntimeTransfer(error: error)
+            }
+        }
+    }
+
+    nonisolated private func publishRuntimeProgress(_ output: String) {
+        let message = output.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !message.isEmpty else { return }
+        Task { @MainActor [weak self] in self?.runtimeOperation.update(message) }
     }
 
     func simulatorDevices(for installation: XcodeInstallation) -> [SimulatorDevice] {
@@ -762,23 +950,69 @@ final class InstallationStore: ObservableObject {
         installationID: String,
         platform: SimulatorPlatform
     ) {
-        runtimeDownloadTask = nil
+        runtimeOperationTask = nil
         status?.isError = !result.succeeded && !result.cancelled
         let downloadLog = AppLog.logger(.runtime)
         if result.succeeded {
             downloadLog.notice("\(platform.rawValue, privacy: .public) runtime download finished for \(installationID, privacy: .public)")
             status?.statusMessage = String(localized: "\(platform.displayName) Simulator Runtime 下载命令已完成。")
-            runtimeDownload.finish(String(localized: "下载完成"))
+            runtimeOperation.finish(String(localized: "下载完成"))
         } else if result.cancelled {
             downloadLog.notice("\(platform.rawValue, privacy: .public) runtime download cancelled for \(installationID, privacy: .public)")
             status?.statusMessage = String(localized: "已取消 \(platform.displayName) Simulator Runtime 下载。")
-            runtimeDownload.finish(String(localized: "已取消"))
+            runtimeOperation.finish(String(localized: "已取消"))
         } else {
             downloadLog.error("\(platform.rawValue, privacy: .public) runtime download failed for \(installationID, privacy: .public): \(result.failureDescription, privacy: .public)")
             status?.statusMessage = String(localized: "下载失败：\(result.failureDescription)")
-            runtimeDownload.finish(result.failureDescription)
+            runtimeOperation.finish(result.failureDescription)
         }
-        if let runtimes { runtimesByID[installationID] = runtimes }
+        if let runtimes {
+            runtimesByID[installationID] = runtimes
+            if let installation = installations.first(where: { $0.id == installationID }) {
+                runtimeInstallationsDidChange(installation)
+            }
+        }
+    }
+
+    private func completeRuntimeTransfer(
+        result: ProcessResult,
+        successMessage: String,
+        successURL: URL?
+    ) {
+        runtimeOperationTask = nil
+        if result.succeeded {
+            status?.isError = false
+            status?.statusMessage = successMessage
+            runtimeOperation.finish(successMessage)
+            if let successURL { NSWorkspace.shared.activateFileViewerSelecting([successURL]) }
+        } else if result.cancelled {
+            status?.isError = false
+            status?.statusMessage = String(localized: "已取消 Runtime 操作。")
+            runtimeOperation.finish(String(localized: "已取消"))
+        } else {
+            status?.isError = true
+            status?.statusMessage = String(localized: "Runtime 操作失败：\(result.failureDescription)")
+            runtimeOperation.finish(result.failureDescription)
+        }
+    }
+
+    private func completeRuntimeTransfer(error: Error) {
+        runtimeOperationTask = nil
+        status?.isError = true
+        status?.statusMessage = String(localized: "Runtime 操作失败：\(error.localizedDescription)")
+        runtimeOperation.finish(error.localizedDescription)
+    }
+
+    private func completeRuntimeImport(
+        runtimes: [SimulatorRuntime],
+        installation: XcodeInstallation
+    ) {
+        runtimeOperationTask = nil
+        runtimesByID[installation.id] = runtimes
+        runtimeInstallationsDidChange(installation)
+        status?.isError = false
+        status?.statusMessage = String(localized: "Simulator Runtime 导入完成。")
+        runtimeOperation.finish(String(localized: "导入完成"))
     }
 
     func openXcodeSettings(for installation: XcodeInstallation) {
